@@ -1,0 +1,18 @@
+# data (never committed)
+data/
+2024-34-3/
+2024-34-3.zip
+*.parquet
+*.csv
+
+# environment and secrets
+.venv/
+.env
+*.env
+
+# tooling output
+mlruns/
+mlartifacts/
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
