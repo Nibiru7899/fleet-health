@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Tests
+        # The SCANIA data and trained models are not in git, so tests that need them are skipped.
+        # Label, leakage, cost, scheduler, data-check and registry tests run on synthetic data.
+        env:
+          MLFLOW_DISABLE_AGENT_HINT: "1"
+        run: pytest -q -rs
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t fleet-health:ci .
+      - name: Import check inside the image
+        run: docker run --rm fleet-health:ci python -c "import src.api, src.predict; print('ok')"

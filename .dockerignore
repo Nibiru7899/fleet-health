@@ -1,0 +1,13 @@
+.venv/
+.git/
+2024-34-3/
+2024-34-3.zip
+data/
+models/
+mlruns/
+mlartifacts/
+mlflow.db
+reports/
+notebooks/
+**/__pycache__/
+.pytest_cache/

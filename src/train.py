@@ -110,15 +110,26 @@ def logreg_model() -> Model:
     return Model("logreg_latest", cols, est, params)
 
 
-def lgbm_model(columns: list[str]) -> Model:
-    """LightGBM on raw readout, change rates, histogram shares and specs."""
+def no_age_columns(columns: list[str]) -> list[str]:
+    """Drop features that mostly measure age: time_step, n_readouts and the raw cumulative sensors.
+
+    Keeps rates, histogram shares, dt and specs (how the truck is used, not how old it is).
+    In train, risk rises with age; in validation it does not (see context.md), so this variant
+    tests whether the model generalises better without age.
+    """
+    age = {"time_step", "n_readouts", *sensor_columns()}
+    return [c for c in columns if c not in age]
+
+
+def lgbm_model(columns: list[str], name: str = "lightgbm_history") -> Model:
+    """LightGBM on the given features (default: raw readout, change rates, histogram shares, specs)."""
     params = {
         "objective": "multiclass", "n_estimators": 3000, "learning_rate": 0.03,
         "num_leaves": 31, "min_child_samples": 100, "subsample": 0.8, "subsample_freq": 1,
         "colsample_bytree": 0.5, "reg_lambda": 1.0,
     }
     est = lgb.LGBMClassifier(random_state=SEED, n_jobs=-1, verbose=-1, **params)
-    return Model("lightgbm_history", columns, est, params)
+    return Model(name, columns, est, params)
 
 
 def train_one(model: Model, sample: pd.DataFrame, w: np.ndarray, calib: pd.DataFrame,
@@ -210,7 +221,8 @@ def main() -> None:
     feature_cols = [c for c in train.columns
                     if c not in ("vehicle_id", "time_left", "in_study_repair", "class_label")]
     confusions = {}
-    for model in (logreg_model(), lgbm_model(feature_cols)):
+    for model in (logreg_model(), lgbm_model(feature_cols),
+                  lgbm_model(no_age_columns(feature_cols), name="lightgbm_no_age")):
         print(f"training {model.name} on {len(model.columns)} features ...")
         raw, calibrated = train_one(model, sample, w, calib, w_calib)
         proba_raw = raw.predict_proba(val[model.columns])
@@ -228,7 +240,7 @@ def main() -> None:
         confusions[model.name] = confusion(y_val, predict_min_cost(proba))
         confusions[f"{model.name}, risk x{factor}"] = confusion(y_val, predict_min_cost(scaled))
 
-        joblib.dump({"model": calibrated, "columns": model.columns, "risk_factor": factor},
+        joblib.dump({"model": calibrated, "columns": model.columns, "risk_factor": factor, "name": model.name},
                     MODELS_DIR / f"{model.name}.joblib")
         pd.DataFrame(proba, columns=[f"p{k}" for k in range(N_CLASSES)]).assign(
             vehicle_id=val["vehicle_id"].to_numpy(), class_label=y_val

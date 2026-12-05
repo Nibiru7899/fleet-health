@@ -20,3 +20,6 @@ __pycache__/
 # models and tracking
 models/
 mlflow.db
+
+# generated reports too large for git (regenerate: python -m flows.pipeline monitor)
+reports/*.html

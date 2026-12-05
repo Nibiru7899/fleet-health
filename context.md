@@ -109,7 +109,65 @@ Anonymised data, unknown time unit, assumed costs and capacity, simulated live
 arrival and injected drift.
 
 ## Status
-- Current part: 2 done, awaiting review (2026-12-05). Part 3 not started.
+- Current part: all 5 parts built (2026-12-05), awaiting review. Test set scored once.
+- Not done / not verified: `docker compose up --build` not run here (Docker Desktop's engine did
+  not start on this machine; the API and dashboard were checked by running them directly);
+  CI workflow not run (no GitHub remote); demo video not made.
+
+### Part 5: decisions and results
+- Data checks (`src/checks.py`, Pandera): strict columns, sensors >= 0, unique (vehicle, time_step),
+  max 2% missing per sensor, labels 0-4, specs `Cat<n>`. All three splits pass (about 5 s).
+- Registry (`src/registry.py`): model "fleet-health" in `mlflow.db`. v1 lightgbm_no_age = champion,
+  v4 rsf_survival = challenger (v2, v3 are identical retrains from the pipeline run). A new candidate
+  is promoted only if its validation cost is strictly lower; rollback moves "champion" back to the
+  version recorded in the tag `previous_champion_version`. `export_champion` writes
+  `models/champion.joblib`, which the API loads.
+- Prefect (`flows/pipeline.py`): `train` flow ran end to end (ingest, checks, train, survival,
+  registry, snapshot) and reproduced the same validation costs. `monitor` flow runs the drift checks.
+  A one-off "database is locked" log appeared on the first Prefect run, not seen again.
+- Drift (`src/drift.py`, Evidently DataDriftPreset, 20 top champion features, 2,000 rows per side):
+  train vs validation 7/20 drifted (real: the age shift); validation half A vs half B 0/20
+  (simulated arrivals); half B with x1.5 injected on 10 features 9/20, alert (simulated).
+- Final test (`src/final_test.py`, refuses to run twice; reports/test_result.md), 5,045 vehicles,
+  142 in classes 1-4: floor 56,100; champion 38,333 (-31.7%), recall 1-4 62.7%, 1,450 false alarms;
+  challenger 38,390, recall 71.8%, 2,134 false alarms. Failures caught, champion vs random:
+  K=50 7 vs 1.3, K=100 13 vs 2.9, K=250 25 vs 7.2.
+- Validation was optimistic as expected: champion -38.5% vs floor on validation, -31.7% on test.
+
+### Part 4: decisions and results
+- `src/predict.py` scores raw readouts (features, probabilities with risk factor, decision,
+  cost avoided, reasons). Reasons: LightGBM `pred_contrib` towards classes 1-4; survival forest:
+  features furthest from the training median (where the truck is unusual).
+- `src/api.py` (FastAPI): `/health`, `POST /predict` (raw readouts + specs), `GET /schedule?k=`.
+  Fleet snapshot = validation vehicles at last readout (simulated fleet), `data/processed/fleet_scores.parquet`.
+- `dashboard/app.py` (Streamlit) calls the API; checked in the browser: K slider, ranked table,
+  chart, single-truck view.
+- Docker: one image (python:3.12-slim + libgomp1), compose runs api + dashboard, mounts `models/` and
+  `data/processed/` read-only. CI: pytest (data-dependent tests skip) + image build.
+- `httpx` added to requirements.txt (already installed as a dependency; the dashboard uses it directly).
+
+### Part 3: decisions and results (reports/part3_rsf.md, reports/part3_schedule.md)
+- Correction to the Part 2 finding below: Kaplan-Meier (which handles censoring) shows that in
+  train, risk really rises with age: P(fail within 48) 0.8% at time_step < 100, 3.2% at 100-150,
+  4.6% at 150-200, 5.6% at 200-250, 8.7% above 250. In validation the oldest vehicles
+  (time_step > 250) fail only 1.0% of the time. So the problem is that the age pattern does not
+  transfer from train to validation, not (only) the dropped censored readouts. The survival
+  forest, which keeps censored trucks, also over-predicted (7.8% vs 2.7%) when given age features.
+- Decision: `lightgbm_no_age` drops time_step, n_readouts and the 105 raw cumulative sensors
+  (keeps rates, shares, dt, specs). Validation cost 36,628 with no tuning (vs 42,036 with age),
+  risk factor chosen on validation 0.819 -> 35,304. Its probabilities transfer much better.
+- Random survival forest: one random readout per train vehicle (23,550, censored included),
+  top 40 no-age LightGBM features, 300 trees, min leaf 30. Times above 49 censored at 49
+  (we only need S up to 48): file 14 MB instead of 1.4 GB. Validation 38,482 raw, 37,237 with
+  risk x0.905. (Before horizon censoring it scored 35,128 but could not be served at 1.4 GB;
+  not re-tuned, to avoid fitting validation.)
+- Champion chosen by lowest validation cost: LightGBM no age (35,304); challenger: forest.
+- Scheduler (`src/schedule.py`): cost avoided = E[cost | predict 0] - min over j=1..4 E[cost | j];
+  top K. Validation failures caught (of 136): K=50 random 1.4, oldest-first 1, logreg 3,
+  LightGBM no age 8, forest 7; K=100 2.6 / 1 / 3 / 13 / 15; K=250 6.9 / 2 / 9 / 29 / 30.
+  Oldest-first is worse than random (same age finding).
+- Knapsack (OR-Tools CP-SAT) with simulated job hours 4/8/12 and 800 hours: 181 trucks, 16 caught,
+  vs 99 trucks, 13 caught when ranking until hours run out.
 
 ### Part 2: decisions and results (full table: reports/part2_validation.md)
 Setup (`src/train.py`, `src/evaluate.py`, `src/features.py`)
@@ -140,6 +198,7 @@ Validation results (5,046 vehicles, 136 in classes 1-4; costs are assumptions)
   factor was chosen on the same validation set. The honest number comes from test in part 5.
 
 Key finding: training labels overstate risk late in a vehicle's life
+(Explanation below was revised in Part 3: the age pattern itself differs between train and validation.)
 - On held-out train vehicles the calibrated LightGBM is well calibrated (mean predicted risk 2.7%,
   actual 2.7%). On validation it predicts 8.7% mean risk, actual 2.7%.
 - Validation is scored at each vehicle's last readout (mean time_step 191; average train readout 102).

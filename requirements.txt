@@ -13,3 +13,4 @@ prefect==3.9.6
 evidently==0.7.23
 ortools==9.15.6755
 pytest==9.2.0
+httpx==0.29.0

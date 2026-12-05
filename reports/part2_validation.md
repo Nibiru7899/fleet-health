@@ -16,6 +16,11 @@ Calibrated probabilities except where the model name ends in `(raw)`.
 | lightgbm_history | argmax | 57259 | 0.7 | 1 | 136 | 5 | 0.0 | 0.0 | 0.0 | 0.0 | 97.2 | 0.1963 |
 | lightgbm_history | min expected cost | 42036 | 94.9 | 129 | 136 | 3797 | 0.0 | 7.1 | 13.3 | 88.2 | 23.5 | 0.1963 |
 | lightgbm_history | min expected cost, risk x0.3017 (chosen on validation) | 39165 | 59.6 | 81 | 136 | 1438 | 0.0 | 0.0 | 10.0 | 52.6 | 69.7 | 0.164 |
+| lightgbm_no_age (raw) | argmax | 56966 | 0.7 | 1 | 136 | 7 | 0.0 | 0.0 | 0.0 | 1.3 | 97.2 | 0.1636 |
+| lightgbm_no_age (raw) | min expected cost | 34166 | 69.1 | 94 | 136 | 1580 | 0.0 | 0.0 | 3.3 | 64.5 | 67.0 | 0.1636 |
+| lightgbm_no_age | argmax | 56966 | 0.7 | 1 | 136 | 7 | 0.0 | 0.0 | 0.0 | 1.3 | 97.2 | 0.1666 |
+| lightgbm_no_age | min expected cost | 36628 | 75.7 | 103 | 136 | 2097 | 0.0 | 0.0 | 10.0 | 63.2 | 56.8 | 0.1666 |
+| lightgbm_no_age | min expected cost, risk x0.819 (chosen on validation) | 35304 | 69.1 | 94 | 136 | 1703 | 0.0 | 7.1 | 16.7 | 61.8 | 64.6 | 0.1638 |
 
 ## Confusion matrix: logreg_latest (calibrated, min expected cost)
 
@@ -56,3 +61,23 @@ Calibrated probabilities except where the model name ends in `(raw)`.
 | actual_2 | 7 | 0 | 0 | 2 | 5 |
 | actual_3 | 16 | 0 | 1 | 3 | 10 |
 | actual_4 | 24 | 0 | 2 | 10 | 40 |
+
+## Confusion matrix: lightgbm_no_age (calibrated, min expected cost)
+
+| index | pred_0 | pred_1 | pred_2 | pred_3 | pred_4 |
+|---|---|---|---|---|---|
+| actual_0 | 2813 | 1 | 170 | 601 | 1325 |
+| actual_1 | 5 | 0 | 0 | 2 | 9 |
+| actual_2 | 4 | 0 | 0 | 1 | 9 |
+| actual_3 | 8 | 0 | 1 | 3 | 18 |
+| actual_4 | 16 | 0 | 3 | 9 | 48 |
+
+## Confusion matrix: lightgbm_no_age, risk x0.819 (calibrated, min expected cost)
+
+| index | pred_0 | pred_1 | pred_2 | pred_3 | pred_4 |
+|---|---|---|---|---|---|
+| actual_0 | 3207 | 4 | 176 | 501 | 1022 |
+| actual_1 | 7 | 0 | 0 | 1 | 8 |
+| actual_2 | 6 | 0 | 1 | 2 | 5 |
+| actual_3 | 10 | 0 | 0 | 5 | 15 |
+| actual_4 | 19 | 0 | 2 | 8 | 47 |
