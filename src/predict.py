@@ -59,7 +59,12 @@ def explain(saved: dict, feats: pd.DataFrame, n: int = 3) -> list[list[str]]:
         return [[] for _ in range(len(feats))]
     cols = saved["columns"]
     contrib = booster.predict(feats[cols], pred_contrib=True)  # (n, classes * (features + 1))
-    contrib = contrib.reshape(len(feats), N_CLASSES, len(cols) + 1)[:, 1:, :-1].sum(axis=1)
+    contrib = contrib.reshape(len(feats), N_CLASSES, len(cols) + 1)[:, :, :-1]
+    # Softmax: the odds of class k against class 0 move with (contribution to k) - (contribution to 0).
+    # Average that over classes 1-4, weighted by how likely each failure class is for this truck.
+    raw = booster.predict(feats[cols])
+    w = raw[:, 1:] / raw[:, 1:].sum(axis=1, keepdims=True)
+    contrib = ((contrib[:, 1:, :] - contrib[:, :1, :]) * w[:, :, None]).sum(axis=1)
     top = np.argsort(-contrib, axis=1)[:, :n]
     return [[cols[j] for j in row] for row in top]
 

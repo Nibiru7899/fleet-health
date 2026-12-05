@@ -63,6 +63,8 @@ export function Evidence({ summary, k }: { summary: Summary; k: number }) {
   const champ = t.models.find((m) => m.model.includes("champion"));
   const saving = floor && champ ? 1 - champ.total_cost / floor.total_cost : null;
   const testK = (method: string) => t.by_k.filter((r) => r.method.includes(method));
+  const flagged = champ ? champ.caught_1to4 + champ.false_alarms : null;
+  const atK100 = testK("champion").find((r) => r.k === 100);
 
   return (
     <section className="evidence" id="evidence" aria-labelledby="evidence-title">
@@ -71,8 +73,10 @@ export function Evidence({ summary, k }: { summary: Summary; k: number }) {
         <CatchCurve v={summary.validation} k={k} />
         <div className="test-panel">
           <p className="test-claim">
-            On {fmtInt(t.vehicles)} held-out trucks, scored once after every choice was frozen, the champion cut total cost
-            {saving !== null && <> by <strong className="num">{Math.round(saving * 100)}%</strong></>} against doing nothing.
+            On {fmtInt(t.vehicles)} held-out trucks, scored once after every choice was frozen, servicing every truck the
+            champion flags{flagged !== null && <> ({fmtInt(flagged)}, {Math.round((100 * flagged) / t.vehicles)}% of the fleet)</>} cut
+            total cost{saving !== null && <> by <strong className="num">{Math.round(saving * 100)}%</strong></>} against doing nothing.
+            {atK100 && floor && <> A workshop that takes only 100 cuts it by <strong className="num">{Math.round((1 - atK100.fleet_cost / floor.total_cost) * 100)}%</strong>.</>}
           </p>
           <table className="test-table">
             <thead>
@@ -100,6 +104,14 @@ export function Evidence({ summary, k }: { summary: Summary; k: number }) {
                   {testK(m).map((r) => <td key={r.k} className="num">{Number.isInteger(r.caught_1to4) ? r.caught_1to4 : fmt1(r.caught_1to4)}</td>)}
                 </tr>
               ))}
+              {floor && (
+                <tr className="cost-row">
+                  <th scope="row">Champion: total fleet cost (doing nothing: {fmtInt(floor.total_cost)})</th>
+                  {testK("champion").map((r) => (
+                    <td key={r.k} className="num">{fmtInt(r.fleet_cost)} <span className="dim">−{Math.round((1 - r.fleet_cost / floor.total_cost) * 100)}%</span></td>
+                  ))}
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -109,8 +121,8 @@ export function Evidence({ summary, k }: { summary: Summary; k: number }) {
         <h3>What this does not show</h3>
         <ul>
           <li><strong>The fleet is simulated.</strong> Validation trucks at their last readout stand in for a live fleet.</li>
-          <li><strong>Costs and capacity are assumptions,</strong> not Scania figures, and the time unit is not stated in the data.</li>
-          <li><strong>Most failing trucks are still missed</strong> at small K: the ranking is three to four times better than chance, not perfect.</li>
+          <li><strong>Costs and capacity are assumptions,</strong> not Scania figures, and the time unit is not stated in the data. A false alarm is assumed to cost 7 to 10 against 200 to 500 for a miss; the 32% depends on that.</li>
+          <li><strong>Most failing trucks are still missed</strong> at small K: the list holds 3.5 to 5 times more failing trucks than a random pick, not all of them.</li>
           <li><strong>Exact timing is weak.</strong> Trucks in the 12 to 48 step windows are rarely named exactly; most alarms say 0 to 6.</li>
           <li><strong>Age does not transfer.</strong> Risk rises with age in training but not in validation, so age features were removed.</li>
         </ul>

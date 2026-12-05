@@ -50,7 +50,8 @@ def test_results() -> dict:
         "class4": int(head.group(3)),
         "models": [{"model": r["model"], "total_cost": _num(r["total_cost"]), "recall_1to4": _num(r["recall_1to4"]),
                     "caught_1to4": _num(r["caught_1to4"]), "false_alarms": _num(r["false_alarms"])} for r in models],
-        "by_k": [{"k": int(r["K"]), "method": r["method"], "caught_1to4": _num(r["caught_1to4"])} for r in k_rows],
+        "by_k": [{"k": int(r["K"]), "method": r["method"], "caught_1to4": _num(r["caught_1to4"]),
+                   "fleet_cost": _num(r["fleet_cost"])} for r in k_rows],
     }
 
 

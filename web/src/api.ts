@@ -26,7 +26,7 @@ export interface Summary {
     failing: number;
     class4: number;
     models: { model: string; total_cost: number; recall_1to4: number; caught_1to4: number; false_alarms: number }[];
-    by_k: { k: number; method: string; caught_1to4: number }[];
+    by_k: { k: number; method: string; caught_1to4: number; fleet_cost: number }[];
   };
   validation: {
     vehicles: number;

@@ -19,6 +19,17 @@ COST: np.ndarray = np.array(
 N_CLASSES: int = COST.shape[0]
 
 
+def cost_matrix(false_alarm: float = 7.0) -> np.ndarray:
+    """The cost matrix with a different price for servicing a healthy truck (actual class 0).
+
+    Row 0 becomes false_alarm, +1, +2, +3 for predicted classes 1-4 (the base matrix is 7, 8, 9, 10).
+    All other cells are unchanged. cost_matrix(7) == COST.
+    """
+    m = COST.copy()
+    m[0, 1:] = false_alarm + np.arange(N_CLASSES - 1)
+    return m
+
+
 def expected_cost(proba: np.ndarray) -> np.ndarray:
     """Expected cost of each possible prediction: (n, 5) probabilities -> (n, 5) costs.
 

@@ -41,3 +41,17 @@ def test_scale_risk() -> None:
     q = scale_risk(p, 0.5)
     assert np.isclose(q.sum(), 1.0) and q[0, 0] > p[0, 0]
     assert np.isclose(q[0, 1] / q[0, 4], 1.0)  # ratios among classes 1-4 unchanged
+
+
+def test_cost_matrix_base_and_false_alarm_row() -> None:
+    from src.evaluate import COST, cost_matrix
+    assert (cost_matrix(7) == COST).all()
+    m = cost_matrix(50)
+    assert list(m[0]) == [0, 50, 51, 52, 53]
+    assert (m[1:] == COST[1:]).all()          # misses and early service unchanged
+
+
+def test_break_even_risk() -> None:
+    from src.sensitivity import break_even_risk
+    p = break_even_risk(7)
+    assert abs(p * 500 - (1 - p) * 10) < 1e-9  # leaving and servicing cost the same at break-even

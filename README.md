@@ -23,6 +23,12 @@ beforehand; costs are assumptions). Full table: [reports/test_result.md](reports
 | 100 | 2.9 | 13 | 11 |
 | 250 | 7.2 | 25 (17.6% of failing trucks) | 19 |
 
+**Read the -31.7% carefully.** It is what happens if the workshop services *every* truck the champion flags:
+1,539 trucks (89 failing + 1,450 false alarms), 31% of the fleet. That pays off only because a false alarm is
+assumed to cost 7-10 against 200-500 for a miss. A workshop limited to K trucks saves less: total fleet cost
+falls 4.5% at K=50 (53,553), 8.0% at K=100 (51,614) and 12.7% at K=250 (48,951). At K=100 the list holds 13
+failing trucks against 2.9 for a random pick (4.5x); across K=50-250 the lift is 3.5x to 5.4x.
+
 Validation (5,046 vehicles, 136 in classes 1-4; used to choose models and decisions):
 
 | Model | Total cost | Recall 1-4 | False alarms |
@@ -35,6 +41,9 @@ Validation (5,046 vehicles, 136 in classes 1-4; used to choose models and decisi
 | Random survival forest, no age, risk x0.905 (challenger) | 37,237 | 78.7% | 2,243 |
 
 Risk factors were chosen on validation, so validation numbers for those rows are optimistic.
+Calibration did not help on validation: the uncalibrated no-age LightGBM scored 34,166 with no tuning, lower
+than the calibrated champion (35,304). The sigmoid calibration was fitted on held-out *train* vehicles, which
+carry the train age pattern. This was noticed after the test set was scored, so the champion was not changed.
 Full tables: [reports/part2_validation.md](reports/part2_validation.md), [reports/part3_rsf.md](reports/part3_rsf.md),
 [reports/part3_schedule.md](reports/part3_schedule.md).
 
@@ -45,6 +54,25 @@ Failures caught among the K trucks chosen (validation):
 | 50 | 1.4 | 1 | 3 | 8 | 7 | 50 |
 | 100 | 2.6 | 1 | 3 | 13 | 15 | 100 |
 | 250 | 6.9 | 2 | 9 | 29 | 30 | 136 |
+
+## Cost sensitivity (validation)
+
+All results assume a false alarm costs 7-10. `python -m src.sensitivity` keeps the champion's validation
+probabilities fixed and raises that price ([reports/cost_sensitivity.md](reports/cost_sensitivity.md)):
+
+| False alarm cost | Break-even risk | Flagged | Recall 1-4 | Saving, all flagged | Failing in top 100 | Saving, top 100 |
+|---|---|---|---|---|---|---|
+| 7 (base) | 2.0% | 1,797 | 69.1% | 38.5% | 13 | 9.1% |
+| 25 | 5.3% | 364 | 30.9% | 16.7% | 13 | 6.4% |
+| 50 | 9.6% | 142 | 16.2% | 5.6% | 13 | 2.6% |
+| 100 | 17.1% | 51 | 5.9% | -1.5% | 8 (51 serviced) | -1.5% |
+| 200 | 28.9% | 21 | 2.9% | -3.1% | 4 (21 serviced) | -3.1% |
+
+The ranking is robust (the same 13 failing trucks in the top 100 up to a price of 50); the money saved is not.
+The system pays while a false alarm costs up to about a tenth of a missed imminent failure.
+
+**Full project notes** (workflows, every decision, results, interview questions): open
+[docs/notes.html](docs/notes.html) in a browser.
 
 ## What I learned (the interesting parts)
 
@@ -71,7 +99,7 @@ Failures caught among the K trucks chosen (validation):
 CSV (1.6 GB) --DuckDB--> Parquet --Pandera checks--> features (past-only) --> labels (time left -> class)
      --> logistic regression / LightGBM (calibrated) / random survival forest
      --> lowest expected cost class + expected cost avoided --> top K trucks
-     --> MLflow registry (champion / challenger, rollback) --> FastAPI --> Streamlit
+     --> MLflow registry (champion / challenger, rollback) --> FastAPI --> React board
 Prefect: training pipeline, monitoring flow (Evidently drift)
 ```
 

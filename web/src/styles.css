@@ -331,3 +331,5 @@ h2 { font-size: clamp(26px, 2.6vw, 34px); font-weight: 800; font-stretch: 112%; 
   .slider { min-width: 0; }
   .question > .capacity-control { min-width: 0; }
 }
+.k-table .cost-row th, .k-table .cost-row td { border-top: 2px solid var(--ink); font-size: 14px; }
+.k-table .cost-row .dim { display: block; font-size: 12px; }

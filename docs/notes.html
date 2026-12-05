@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fleet Health · project notes</title>
+<style>
+  :root {
+    --ground: #f4f4ef; --paper: #ffffff; --ink: #131412; --ink-2: #4a4c46; --ink-3: #7b7d76;
+    --rule: #dcddd6; --yellow: #ffd000; --yellow-soft: #fff4bf;
+    --c4: #c2261b; --c3: #df5a2c; --c2: #ec8c3f; --c1: #f2bd8c; --ok: #2f6b4f; --blue: #2d5c8a;
+    --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    --mono: "Cascadia Mono", "JetBrains Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+    --wrap: 1060px; --text: 70ch;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 400 17px/1.62 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  code, .mono { font-family: var(--mono); font-size: 0.86em; }
+  code { background: #ebebe4; padding: 1px 5px; border-radius: 3px; }
+  strong { font-weight: 700; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* cover */
+  .cover { background: var(--yellow); border-bottom: 3px solid var(--ink); }
+  .cover-inner { max-width: var(--wrap); margin: 0 auto; padding: 28px 32px 48px; }
+  .eyebrow { font: 700 13px/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; display: flex; gap: 18px; flex-wrap: wrap; }
+  .cover h1 { font: 800 clamp(40px, 6.4vw, 78px)/1.0 var(--display); letter-spacing: -0.03em; margin: 44px 0 18px; max-width: 15ch; }
+  .cover h1 .k { background: var(--ink); color: var(--yellow); padding: 0 0.12em; border-radius: 6px; }
+  .cover .sub { font-size: 20px; max-width: 60ch; margin: 0; }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: 40px; border-top: 2px solid var(--ink); }
+  .fact { padding: 16px 18px 4px 0; }
+  .fact + .fact { padding-left: 18px; border-left: 1px solid rgba(19,20,18,0.25); }
+  .fact b { display: block; font: 800 34px/1.05 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .fact span { font-size: 14px; line-height: 1.4; display: block; margin-top: 6px; }
+
+  /* contents */
+  .toc { max-width: var(--wrap); margin: 0 auto; padding: 36px 32px 8px; }
+  .toc h2 { font: 700 13px/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 14px; }
+  .toc ol { list-style: none; margin: 0; padding: 0; columns: 3 240px; column-gap: 32px; counter-reset: toc; }
+  .toc li { counter-increment: toc; break-inside: avoid; padding: 5px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
+  .toc li::before { content: counter(toc, decimal-leading-zero); font: 600 12px var(--mono); color: var(--ink-3); margin-right: 10px; }
+  .toc a { text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+
+  /* sections */
+  main { max-width: var(--wrap); margin: 0 auto; padding: 0 32px 80px; }
+  section { padding-top: 64px; }
+  .sec-head { display: grid; grid-template-columns: 64px 1fr; align-items: baseline; border-top: 3px solid var(--ink); padding-top: 14px; margin-bottom: 18px; }
+  .sec-no { font: 700 14px var(--mono); color: var(--ink-3); }
+  h2 { font: 800 clamp(28px, 3.4vw, 40px)/1.1 var(--display); letter-spacing: -0.02em; margin: 0; }
+  h3 { font: 700 20px/1.25 var(--display); margin: 34px 0 8px; letter-spacing: -0.01em; }
+  .body { padding-left: 64px; }
+  .body > p, .body > ul, .body > ol { max-width: var(--text); }
+  .lede { font-size: 20px; line-height: 1.5; color: var(--ink); max-width: 62ch; }
+  ul, ol { padding-left: 1.2em; }
+  li { margin: 4px 0; }
+
+  /* blocks */
+  .card { background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; padding: 20px 22px; margin: 22px 0; }
+  .key { background: var(--yellow-soft); border-left: 5px solid var(--yellow); border-radius: 0 6px 6px 0; padding: 14px 18px; margin: 22px 0; max-width: 78ch; }
+  .key > :first-child { margin-top: 0; } .key > :last-child { margin-bottom: 0; }
+  .key b.label, .warn b.label, .rule-box b.label { display: block; font: 700 12px/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; }
+  .warn { background: #fbe9e6; border-left: 5px solid var(--c4); border-radius: 0 6px 6px 0; padding: 14px 18px; margin: 22px 0; max-width: 78ch; }
+  .warn > :last-child, .rule-box > :last-child { margin-bottom: 0; }
+  .rule-box { border: 2px solid var(--ink); border-radius: 6px; padding: 14px 18px; margin: 22px 0; max-width: 78ch; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .two > .card { margin: 0; }
+  figure { margin: 26px 0; }
+  figure svg { display: block; width: 100%; height: auto; }
+  figcaption { font-size: 14px; color: var(--ink-2); margin-top: 10px; max-width: 80ch; }
+  .fig { background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; padding: 22px; }
+
+  /* tables */
+  .table-wrap { overflow-x: auto; margin: 18px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; background: var(--paper); border: 1px solid var(--rule); }
+  caption { text-align: left; font-size: 14px; color: var(--ink-2); padding: 0 0 8px; caption-side: top; }
+  th, td { padding: 9px 12px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+  thead th { font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em; color: var(--ink-2); background: #f7f7f3; border-bottom: 2px solid var(--ink); vertical-align: bottom; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.hi td, tr.hi th { background: var(--yellow-soft); font-weight: 650; }
+  tr.neg td.n { color: var(--c4); }
+  .matrix td { text-align: center; font-variant-numeric: tabular-nums; width: 13%; }
+  .matrix td.z { color: var(--ink-3); }
+  .matrix td.miss { background: #fbe9e6; color: var(--c4); font-weight: 650; }
+  .matrix td.fa { background: #eef3ee; color: var(--ok); }
+
+  /* step list */
+  .steps { counter-reset: s; list-style: none; padding: 0; max-width: 78ch; }
+  .steps > li { counter-increment: s; position: relative; padding: 0 0 14px 44px; margin: 0; }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--yellow); font: 700 14px/28px var(--sans); text-align: center; }
+
+  /* Q&A */
+  details { background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; margin: 10px 0; max-width: 84ch; }
+  summary { cursor: pointer; padding: 14px 18px; font-weight: 650; list-style: none; display: flex; gap: 12px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "+"; font: 700 18px/1.1 var(--mono); color: var(--ink-3); width: 14px; flex: none; }
+  details[open] summary::before { content: "−"; }
+  details > div { padding: 0 18px 16px 44px; }
+  details > div > :first-child { margin-top: 0; } details > div > :last-child { margin-bottom: 0; }
+
+  dl.gloss { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 0; max-width: 90ch; margin: 18px 0; border-top: 1px solid var(--rule); }
+  dl.gloss dt, dl.gloss dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  dl.gloss dt { font-weight: 700; padding-right: 16px; }
+  pre { background: var(--ink); color: #f0f0ea; padding: 16px 18px; border-radius: 8px; overflow-x: auto; font: 14px/1.6 var(--mono); max-width: 90ch; }
+  pre .c { color: #a3a59c; }
+  .tag { display: inline-block; font: 700 11px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 7px; border-radius: 3px; vertical-align: 2px; }
+  .tag.sim { background: #e3ecf5; color: var(--blue); }
+  .tag.real { background: #e4efe8; color: var(--ok); }
+  .tag.assume { background: var(--yellow-soft); color: #6b5600; }
+
+  footer { max-width: var(--wrap); margin: 0 auto; padding: 24px 32px 48px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--ink-2); }
+
+  /* svg text */
+  svg text { font-family: var(--sans); fill: var(--ink); }
+  svg .t-sm { font-size: 12px; } svg .t-xs { font-size: 11px; fill: var(--ink-2); }
+  svg .t-b { font-weight: 700; } svg .t-mono { font-family: var(--mono); font-size: 11px; }
+  svg .box { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+  svg .box-y { fill: var(--yellow); stroke: var(--ink); stroke-width: 1.5; }
+  svg .box-ink { fill: var(--ink); } svg .on-ink { fill: var(--yellow); }
+  svg .box-soft { fill: #f7f7f3; stroke: var(--rule); stroke-width: 1; }
+  svg .arrow { stroke: var(--ink); stroke-width: 1.6; fill: none; marker-end: url(#ah); }
+  svg .arrow-d { stroke: var(--ink-3); stroke-width: 1.4; fill: none; stroke-dasharray: 4 4; marker-end: url(#ahg); }
+  svg .grid { stroke: var(--rule); stroke-width: 1; }
+  svg .axis { stroke: var(--ink); stroke-width: 1.2; }
+
+  @media (max-width: 820px) {
+    .cover-inner, .toc, main, footer { padding-left: 18px; padding-right: 18px; }
+    .facts { grid-template-columns: 1fr 1fr; }
+    .fact:nth-child(3) { padding-left: 0; border-left: 0; }
+    .fact b { font-size: 28px; }
+    .cover h1 { font-size: clamp(30px, 10.5vw, 56px); margin-top: 28px; }
+    .cover .sub { font-size: 17px; }
+    .lede { font-size: 18px; }
+    .sec-head { grid-template-columns: 44px 1fr; }
+    .body { padding-left: 0; }
+    .two { grid-template-columns: 1fr; }
+    dl.gloss { grid-template-columns: 1fr; } dl.gloss dt { border-bottom: 0; padding-bottom: 0; }
+    .fig { padding: 12px; }
+  }
+  @media print {
+    body { background: #fff; font-size: 12pt; }
+    .cover { border-bottom: 2px solid #000; }
+    details { break-inside: avoid; } details > div { display: block; }
+    section { break-inside: auto; padding-top: 28px; }
+    figure, .card, table { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Shared SVG arrow markers -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#131412"/></marker>
+    <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7b7d76"/></marker>
+  </defs>
+</svg>
+
+<header class="cover">
+  <div class="cover-inner">
+    <div class="eyebrow"><span>Fleet Health</span><span>Project notes</span><span>SCANIA Component X</span></div>
+    <h1>The workshop can take <span class="k">K</span> trucks. Which ones, and why?</h1>
+    <p class="sub">Everything in this project, from the raw CSV files to the board in the browser, explained once from start to finish:
+      what was built, why each choice was made, what the numbers really say and where they stop being true.</p>
+    <div class="facts">
+      <div class="fact"><b class="num">4.5×</b><span>more failing trucks in the top 100 than a random 100 (test: 13 vs 2.9)</span></div>
+      <div class="fact"><b class="num">−8%</b><span>total fleet cost when the workshop takes the top 100 (test)</span></div>
+      <div class="fact"><b class="num">−32%</b><span>if every flagged truck is serviced: 1,539 trucks, 31% of the fleet (test)</span></div>
+      <div class="fact"><b class="num">≤ 50</b><span>a false alarm must cost at most ~1/10 of a miss for the system to pay (validation)</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#problem">The problem</a></li>
+    <li><a href="#workflow">The whole workflow</a></li>
+    <li><a href="#data">The data</a></li>
+    <li><a href="#labels">Labels and censoring</a></li>
+    <li><a href="#features">Features without the future</a></li>
+    <li><a href="#splits">Three sets, split by truck</a></li>
+    <li><a href="#models">The four models</a></li>
+    <li><a href="#cost">Deciding by cost</a></li>
+    <li><a href="#age">The age finding</a></li>
+    <li><a href="#schedule">The scheduler</a></li>
+    <li><a href="#results">Results, read carefully</a></li>
+    <li><a href="#sensitivity">Cost sensitivity</a></li>
+    <li><a href="#mlops">MLOps: registry, flows, drift</a></li>
+    <li><a href="#serving">Serving: API, board, Docker</a></li>
+    <li><a href="#tests">Tests and the rules</a></li>
+    <li><a href="#limits">Limits</a></li>
+    <li><a href="#interview">Interview questions</a></li>
+    <li><a href="#run">How to run it</a></li>
+    <li><a href="#glossary">Glossary</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<!-- 01 -->
+<section id="problem">
+  <div class="sec-head"><span class="sec-no">01</span><h2>The problem</h2></div>
+  <div class="body">
+    <p class="lede">A fleet of trucks reports sensor data now and then. One component, called “Component X”, sometimes fails.
+      A workshop has room for only <strong>K</strong> trucks. Which K should it call in?</p>
+    <p>This is not “predict failure yes or no”. It is a <strong>decision under a budget</strong>:</p>
+    <ul>
+      <li>Failures are <strong>rare</strong>: only 2.7% of validation trucks fail within the next 48 time steps.</li>
+      <li>Mistakes have <strong>different prices</strong>. Missing a truck that is about to fail is expensive (200 to 500).
+        Calling in a healthy truck is cheap (7 to 10). These prices are <span class="tag assume">assumed</span>, not Scania figures.</li>
+      <li>The workshop needs <strong>a ranked list</strong> and a reason for each truck, not a single accuracy number.</li>
+    </ul>
+    <div class="key"><b class="label">The one-sentence answer</b>
+      Estimate, for every truck, the probability that it fails within 0-6, 6-12, 12-24 or 24-48 time steps. Turn those
+      probabilities into the <em>expected cost avoided</em> by servicing it. Take the K trucks with the largest value.</div>
+    <h3>What the system produces</h3>
+    <ul>
+      <li>For every truck: five probabilities (one per time-left window), the cheapest decision, the expected cost avoided and the top three reasons.</li>
+      <li>For the workshop: the top-K list at any K, with a line where capacity runs out.</li>
+      <li>For the team: tracked experiments, a model registry with rollback, scheduled pipelines, data checks and drift alerts.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 02 -->
+<section id="workflow">
+  <div class="sec-head"><span class="sec-no">02</span><h2>The whole workflow</h2></div>
+  <div class="body">
+    <p>Read this diagram top to bottom once; every later section zooms into one of its boxes. The file that does each step is under the box.</p>
+    <figure class="fig">
+      <svg viewBox="0 0 960 520" role="img" aria-label="Pipeline: raw CSV to Parquet, checks, labels and features, models, cost decision, ranking, registry, API and board, with Prefect and drift monitoring around it.">
+        <!-- row 1: data -->
+        <rect class="box" x="10" y="20" width="160" height="62" rx="6"/><text x="90" y="46" text-anchor="middle" class="t-b">Raw CSV · 1.6 GB</text><text x="90" y="66" text-anchor="middle" class="t-xs">9 files, 3 splits</text>
+        <path class="arrow" d="M170 51 H205"/>
+        <rect class="box" x="208" y="20" width="160" height="62" rx="6"/><text x="288" y="46" text-anchor="middle" class="t-b">Parquet</text><text x="288" y="66" text-anchor="middle" class="t-mono">src/ingest.py · DuckDB</text>
+        <path class="arrow" d="M368 51 H403"/>
+        <rect class="box" x="406" y="20" width="160" height="62" rx="6"/><text x="486" y="46" text-anchor="middle" class="t-b">Data checks</text><text x="486" y="66" text-anchor="middle" class="t-mono">src/checks.py · Pandera</text>
+        <path class="arrow" d="M566 51 H601"/>
+        <rect class="box" x="604" y="8" width="160" height="40" rx="6"/><text x="684" y="33" text-anchor="middle" class="t-b">Labels <tspan class="t-mono" dx="4">labels.py</tspan></text>
+        <rect class="box" x="604" y="56" width="160" height="40" rx="6"/><text x="684" y="81" text-anchor="middle" class="t-b">Features <tspan class="t-mono" dx="4">features.py</tspan></text>
+        <text x="784" y="36" class="t-xs">time left → class,</text><text x="784" y="51" class="t-xs">censored dropped</text>
+        <text x="784" y="80" class="t-xs">past-only rates,</text><text x="784" y="95" class="t-xs">shares, specs</text>
+        <path class="arrow" d="M684 96 V128 H486 V150"/>
+
+        <!-- row 2: models -->
+        <rect class="box-soft" x="10" y="152" width="940" height="120" rx="8"/>
+        <text x="26" y="176" class="t-b t-sm">MODELS · chosen on validation, logged to MLflow</text>
+        <rect class="box" x="26" y="190" width="200" height="66" rx="6"/><text x="126" y="216" text-anchor="middle" class="t-b">Floor</text><text x="126" y="236" text-anchor="middle" class="t-xs">always “healthy”</text>
+        <rect class="box" x="246" y="190" width="200" height="66" rx="6"/><text x="346" y="216" text-anchor="middle" class="t-b">Logistic regression</text><text x="346" y="236" text-anchor="middle" class="t-xs">latest readout</text>
+        <rect class="box-y" x="466" y="190" width="220" height="66" rx="6"/><text x="576" y="216" text-anchor="middle" class="t-b">LightGBM, no age</text><text x="576" y="236" text-anchor="middle" class="t-xs">champion · src/train.py</text>
+        <rect class="box" x="706" y="190" width="228" height="66" rx="6"/><text x="820" y="216" text-anchor="middle" class="t-b">Random survival forest</text><text x="820" y="236" text-anchor="middle" class="t-xs">challenger · src/survival.py</text>
+        <path class="arrow" d="M576 256 V300"/>
+
+        <!-- row 3: decision -->
+        <rect class="box" x="406" y="302" width="340" height="62" rx="6"/><text x="576" y="328" text-anchor="middle" class="t-b">Probabilities × cost matrix</text><text x="576" y="348" text-anchor="middle" class="t-mono">src/evaluate.py · cheapest decision</text>
+        <path class="arrow" d="M576 364 V398"/>
+        <rect class="box-ink" x="406" y="400" width="340" height="62" rx="6"/><text x="576" y="426" text-anchor="middle" class="t-b on-ink">Rank by cost avoided → top K</text><text x="576" y="446" text-anchor="middle" class="t-mono on-ink">src/schedule.py</text>
+
+        <!-- serving -->
+        <path class="arrow" d="M746 431 H790"/>
+        <rect class="box" x="793" y="384" width="157" height="44" rx="6"/><text x="871" y="411" text-anchor="middle" class="t-b">FastAPI</text>
+        <path class="arrow" d="M871 428 V448"/>
+        <rect class="box-y" x="793" y="450" width="157" height="44" rx="6"/><text x="871" y="477" text-anchor="middle" class="t-b">React board</text>
+
+        <!-- registry -->
+        <path class="arrow" d="M406 333 H300"/>
+        <rect class="box" x="120" y="302" width="178" height="62" rx="6"/><text x="209" y="328" text-anchor="middle" class="t-b">MLflow registry</text><text x="209" y="348" text-anchor="middle" class="t-xs">champion · challenger</text>
+        <path class="arrow-d" d="M209 364 V420 H404"/>
+        <text x="216" y="410" class="t-xs">export champion</text>
+
+        <!-- ops -->
+        <rect class="box-soft" x="10" y="470" width="760" height="40" rx="6"/>
+        <text x="26" y="495" class="t-sm"><tspan class="t-b">Around it:</tspan> Prefect flows (train, monitor) · Evidently drift · pytest + GitHub Actions · Docker Compose</text>
+      </svg>
+      <figcaption>Data flows left to right on top, then down through the models to a decision and a ranking. The registry decides which model the API serves.</figcaption>
+    </figure>
+    <h3>The five parts it was built in</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Part</th><th>What</th><th>Done when</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Data and labels: ingest, explore, label rules, leakage test</td><td>It is clear why some readouts have no label, and the leakage test passes</td></tr>
+        <tr><td>2</td><td>Floor, logistic regression, LightGBM, calibration, cost-based decision</td><td>A validation table shows each model's total cost</td></tr>
+        <tr><td>3</td><td>Random survival forest, scheduler, knapsack</td><td>A validation table shows failures caught at each K</td></tr>
+        <tr><td>4</td><td>API, board, Docker Compose, tests, CI</td><td>A fresh clone with data and a model starts with one command</td></tr>
+        <tr><td>5</td><td>Data checks, Prefect flows, drift, registry and rollback, one test score, README</td><td>Test scored once; limits written down</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- 03 -->
+<section id="data">
+  <div class="sec-head"><span class="sec-no">03</span><h2>The data</h2></div>
+  <div class="body">
+    <p>SCANIA Component X, version 3 (CC BY 4.0). Real trucks, but every sensor name is anonymised and some values are perturbed.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Split</th><th class="n">Vehicles</th><th class="n">Readout rows</th><th>What we know about the outcome</th></tr></thead>
+      <tbody>
+        <tr><td>Train</td><td class="n">23,550</td><td class="n">1,122,452</td><td>Length of study for each truck and whether it was repaired (2,272 were)</td></tr>
+        <tr><td>Validation</td><td class="n">5,046</td><td class="n">196,227</td><td>One class per truck, for its last readout</td></tr>
+        <tr><td>Test</td><td class="n">5,045</td><td class="n">198,140</td><td>One class per truck, for its last readout</td></tr>
+      </tbody>
+    </table></div>
+    <div class="two">
+      <div class="card">
+        <h3 style="margin-top:0">One readout = 105 sensor numbers</h3>
+        <ul>
+          <li><strong>8 counters</strong> (one column each, e.g. <code>171_0</code>, <code>309_0</code>). They only grow.</li>
+          <li><strong>6 histograms</strong> split into bins: <code>167</code> (10 bins), <code>272</code> (10), <code>291</code> (11), <code>158</code> (10), <code>459</code> (20), <code>397</code> (36). Each bin counts time spent in some operating range. They also only grow.</li>
+          <li>Plus <code>vehicle_id</code> and <code>time_step</code>; and 8 fixed specifications per truck, <code>Spec_0</code>…<code>Spec_7</code>, values like <code>Cat0</code>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Quirks found while exploring</h3>
+        <ul>
+          <li>Readouts are irregular: median gap 4.4 steps, but up to 388.</li>
+          <li>Train trucks have 5 to 303 readouts (median 43).</li>
+          <li>The time unit is never stated.</li>
+          <li>Missing values are rare: worst column 0.86%.</li>
+          <li>The paper mentions counter resets; none were found in train.</li>
+          <li>Validation: 97.30% class 0, then 0.32 / 0.28 / 0.59 / 1.51% for classes 1-4.</li>
+        </ul>
+      </div>
+    </div>
+    <p>The 1.2 GB train CSV is read with <strong>DuckDB</strong> and written to Parquet once, instead of loading it all into pandas. <strong>Pandera</strong> then checks every split: exact columns, sensors ≥ 0, unique (truck, time step), at most 2% missing per sensor, labels 0-4, specs shaped like <code>Cat&lt;n&gt;</code>.</p>
+  </div>
+</section>
+
+<!-- 04 -->
+<section id="labels">
+  <div class="sec-head"><span class="sec-no">04</span><h2>Labels and censoring</h2></div>
+  <div class="body">
+    <p class="lede">For each training readout: <strong>time left = length of study − time step</strong>. Then time left becomes a class.</p>
+    <div class="table-wrap"><table style="max-width:640px">
+      <thead><tr><th>Class</th><th>Time left (steps)</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><b>0</b></td><td>more than 48</td><td>healthy for now</td></tr>
+        <tr><td><b style="color:var(--c2)">1</b></td><td>24 &lt; t ≤ 48</td><td>fails in the far window</td></tr>
+        <tr><td><b style="color:var(--c2)">2</b></td><td>12 &lt; t ≤ 24</td><td></td></tr>
+        <tr><td><b style="color:var(--c3)">3</b></td><td>6 &lt; t ≤ 12</td><td></td></tr>
+        <tr><td><b style="color:var(--c4)">4</b></td><td>0 ≤ t ≤ 6</td><td>fails very soon</td></tr>
+      </tbody>
+    </table></div>
+    <p>A value exactly on an edge goes to the more urgent class (48 → class 1, 6 → class 4). That is this project's convention, and a test checks every edge.</p>
+
+    <h3>Why 18.1% of readouts have no label</h3>
+    <figure class="fig">
+      <svg viewBox="0 0 900 250" role="img" aria-label="Two truck timelines. A repaired truck: every readout gets a class from its time left. A truck not repaired: readouts more than 48 steps before the study end are class 0, the last 48 steps are unknown and dropped.">
+        <text x="10" y="30" class="t-b">Repaired truck</text>
+        <line class="axis" x1="10" y1="70" x2="760" y2="70"/>
+        <rect x="10" y="56" width="450" height="28" fill="#eef0ea"/><text x="235" y="75" text-anchor="middle" class="t-sm">class 0</text>
+        <rect x="460" y="56" width="150" height="28" fill="var(--c1)"/><text x="535" y="75" text-anchor="middle" class="t-sm">1</text>
+        <rect x="610" y="56" width="75" height="28" fill="var(--c2)"/><text x="647" y="75" text-anchor="middle" class="t-sm">2</text>
+        <rect x="685" y="56" width="38" height="28" fill="var(--c3)"/><text x="704" y="75" text-anchor="middle" class="t-sm">3</text>
+        <rect x="723" y="56" width="37" height="28" fill="var(--c4)"/><text x="741" y="75" text-anchor="middle" class="t-sm" style="fill:#fff">4</text>
+        <line x1="760" y1="44" x2="760" y2="96" stroke="var(--c4)" stroke-width="3"/>
+        <text x="770" y="68" class="t-b t-sm" style="fill:var(--c4)">repair</text><text x="770" y="84" class="t-xs">we know the end</text>
+
+        <text x="10" y="150" class="t-b">Not repaired</text>
+        <line class="axis" x1="10" y1="190" x2="760" y2="190"/>
+        <rect x="10" y="176" width="450" height="28" fill="#eef0ea"/><text x="235" y="195" text-anchor="middle" class="t-sm">class 0 (more than 48 steps to go, still running)</text>
+        <rect x="460" y="176" width="300" height="28" fill="url(#hatch)" stroke="var(--ink-3)" stroke-dasharray="3 3"/>
+        <text x="610" y="195" text-anchor="middle" class="t-b t-sm">unknown → dropped</text>
+        <line x1="760" y1="164" x2="760" y2="216" stroke="var(--ink)" stroke-width="3"/>
+        <text x="770" y="188" class="t-b t-sm">study ends</text><text x="770" y="204" class="t-xs">failed just after? or not?</text>
+        <path d="M460 222 H760" stroke="var(--ink-3)" stroke-width="1"/><text x="610" y="240" text-anchor="middle" class="t-xs">last 48 steps before the study end</text>
+        <defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#fafaf6"/><line x1="0" y1="0" x2="0" y2="8" stroke="#c9cbc3" stroke-width="3"/></pattern></defs>
+      </svg>
+      <figcaption>Right-censoring. For a truck that was not repaired we only know it survived until the study stopped.</figcaption>
+    </figure>
+    <ul>
+      <li>A truck that was <strong>repaired</strong>: every readout gets a class from its time left.</li>
+      <li>A truck that was <strong>not repaired</strong> was only watched until the study ended. More than 48 steps before that end, it is surely class 0. Within the last 48 steps it might have failed just after the study stopped (classes 1-4) or kept running (class 0). <strong>We cannot know</strong>, so the readout is dropped.</li>
+      <li>Calling them class 0 instead would teach the model that trucks near the end of the study are healthy. That is a lie hidden in the data.</li>
+    </ul>
+    <p>Result: 919,315 readouts kept, 203,137 dropped (18.1%). Kept classes: 97.20% class 0 and 1.36 / 0.67 / 0.35 / 0.42% for 1-4. The survival model (section 07) can use the dropped readouts, because survival analysis is built for censored data.</p>
+  </div>
+</section>
+
+<!-- 05 -->
+<section id="features">
+  <div class="sec-head"><span class="sec-no">05</span><h2>Features without the future</h2></div>
+  <div class="body">
+    <div class="rule-box"><b class="label">Rule</b>A readout's features use only that readout and earlier readouts of the same truck. Never a later one, never another truck.</div>
+    <p>The raw counters and histograms only grow, so on their own they mostly measure <em>how old the truck is</em>. Features turn them into <em>how the truck is being used</em>:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Feature</th><th>Example name</th><th>What it says</th></tr></thead>
+      <tbody>
+        <tr><td>Gap since last readout</td><td><code>dt</code></td><td>Time since the previous readout</td></tr>
+        <tr><td>Counter rate, last step</td><td><code>309_0_rate</code></td><td>How fast counter 309 grew since the previous readout</td></tr>
+        <tr><td>Counter rate, last 5</td><td><code>309_0_rate_w</code></td><td>Growth over the last 5 readouts</td></tr>
+        <tr><td>Counter rate, whole life</td><td><code>309_0_rate_all</code></td><td>Average growth since the first readout</td></tr>
+        <tr><td>Histogram share</td><td><code>397_6_share</code></td><td>Share of histogram 397 sitting in bin 6</td></tr>
+        <tr><td>Recent histogram share</td><td><code>158_8_share_w</code></td><td>Share of the <em>last 5 readouts'</em> usage that went into bin 8 of histogram 158</td></tr>
+        <tr><td>Specifications</td><td><code>Spec_7</code></td><td>Fixed truck configuration, as a category</td></tr>
+      </tbody>
+    </table></div>
+    <p>All of them are computed with <code>groupby(vehicle_id)</code> plus <code>diff</code>, <code>shift</code> or the first value, after sorting by time. Those operations can only look backwards.</p>
+    <h3>How the leakage test proves it</h3>
+    <ol class="steps">
+      <li>Build features for three fake trucks with irregular readouts.</li>
+      <li>Take every readout after time 40, multiply its sensors by 1,000 and delete half of them.</li>
+      <li>Build features again. Every feature at or before time 40 must be <strong>exactly</strong> the same. If anything had peeked forward, it would change.</li>
+    </ol>
+    <p>The champion model uses 227 features: all of the above, but none that measure age (see section 09).</p>
+  </div>
+</section>
+
+<!-- 06 -->
+<section id="splits">
+  <div class="sec-head"><span class="sec-no">06</span><h2>Three sets, split by truck</h2></div>
+  <div class="body">
+    <figure class="fig">
+      <svg viewBox="0 0 900 200" role="img" aria-label="Train 23,550 trucks split 80/20 by truck into fit and calibration. Validation 5,046 trucks used to choose. Test 5,045 trucks scored once.">
+        <rect x="10" y="30" width="420" height="56" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5" rx="6"/>
+        <rect x="10" y="30" width="336" height="56" fill="#eef0ea" stroke="var(--ink)" stroke-width="1.5" rx="6"/>
+        <text x="178" y="55" text-anchor="middle" class="t-b">Fit · 80% of train trucks</text><text x="178" y="74" text-anchor="middle" class="t-xs">model learns here</text>
+        <text x="388" y="55" text-anchor="middle" class="t-b t-sm">Calib 20%</text><text x="388" y="74" text-anchor="middle" class="t-xs">4,709 trucks</text>
+        <text x="10" y="20" class="t-xs">TRAIN · 23,550 trucks</text>
+        <rect x="460" y="30" width="200" height="56" class="box-y" rx="6"/><text x="560" y="55" text-anchor="middle" class="t-b">Validation</text><text x="560" y="74" text-anchor="middle" class="t-xs">5,046 trucks</text>
+        <rect x="690" y="30" width="200" height="56" class="box-ink" rx="6"/><text x="790" y="55" text-anchor="middle" class="t-b on-ink">Test</text><text x="790" y="74" text-anchor="middle" class="t-xs on-ink" style="fill:#ffe680">5,045 trucks</text>
+        <text x="178" y="116" text-anchor="middle" class="t-sm">fit trees, logistic weights</text>
+        <text x="388" y="116" text-anchor="middle" class="t-sm">early stopping,</text><text x="388" y="132" text-anchor="middle" class="t-sm">calibration</text>
+        <text x="560" y="116" text-anchor="middle" class="t-sm">choose model, risk factor,</text><text x="560" y="132" text-anchor="middle" class="t-sm">compare schedulers</text>
+        <text x="790" y="116" text-anchor="middle" class="t-sm">score once, at the very end</text><text x="790" y="132" text-anchor="middle" class="t-sm">script refuses a second run</text>
+        <text x="10" y="180" class="t-xs">No truck appears in two boxes (tested). Splitting by row would let the model see the same truck in training and evaluation.</text>
+      </svg>
+    </figure>
+    <ul>
+      <li><strong>Why by truck:</strong> neighbouring readouts of one truck are nearly identical. A row split would put almost-copies in train and evaluation and make every number look too good.</li>
+      <li><strong>Why test only once:</strong> every look at the test score is a chance to tune to it. The script <code>src/final_test.py</code> refuses to run if a result already exists.</li>
+      <li><strong>Evaluation point:</strong> validation and test give a class for each truck's <em>last</em> readout, so models score each truck once, there.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 07 -->
+<section id="models">
+  <div class="sec-head"><span class="sec-no">07</span><h2>The four models</h2></div>
+  <div class="body">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Model</th><th>Input</th><th>Why it is here</th></tr></thead>
+      <tbody>
+        <tr><td><b>Floor</b></td><td>nothing</td><td>Always says “healthy”. Every model must beat its cost (57,400 on validation).</td></tr>
+        <tr><td><b>Logistic regression</b></td><td>latest readout: time step + 105 raw sensors (log, impute, scale)</td><td>Simple, explainable baseline</td></tr>
+        <tr class="hi"><td><b>LightGBM, no age</b> (champion)</td><td>227 usage features + specs</td><td>Gradient-boosted trees: handles many features, missing values and categories; best validation cost</td></tr>
+        <tr><td><b>Random survival forest</b> (challenger)</td><td>one random readout per train truck (censored ones included), top 40 features</td><td>Models time-to-failure directly and uses the censored trucks the classifiers had to drop</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Three details that matter</h3>
+    <div class="two">
+      <div class="card">
+        <h3 style="margin-top:0">Class balance</h3>
+        <p>Keep every class 1-4 readout and a random 20% of class 0, with class 0 weighted ×5 so the totals stay honest. That is 163,910 training rows instead of about 735,000.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Calibration</h3>
+        <p>A cost decision needs probabilities that mean what they say. A sigmoid per class is fitted on the 20% held-out train trucks, each truck weighted once.</p>
+      </div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Risk factor</h3>
+      <p>Probabilities of classes 1-4 are multiplied by one number and the five are renormalised to sum to 1. The number is chosen on validation: 0.819 for the champion, 0.905 for the forest. It corrects how much the train-based risk overstates validation risk (section 09).</p>
+    </div>
+    <h3>Turning a survival curve into the five classes</h3>
+    <p>The forest gives S(t), the probability the truck still works after t steps. Then:
+      p0 = S(48), p1 = S(24) − S(48), p2 = S(12) − S(24), p3 = S(6) − S(12), p4 = 1 − S(6).
+      Times beyond 49 are cut at 49 (only S up to 48 is needed), which shrank the saved model from 1.4 GB to 14 MB.</p>
+  </div>
+</section>
+
+<!-- 08 -->
+<section id="cost">
+  <div class="sec-head"><span class="sec-no">08</span><h2>Deciding by cost</h2></div>
+  <div class="body">
+    <p class="lede">The most important idea in the project: <strong>do not predict the most likely class. Predict the cheapest one.</strong></p>
+    <div class="table-wrap"><table class="matrix" style="max-width:720px">
+      <caption>Cost matrix <span class="tag assume">assumed</span>. Rows: what really happens. Columns: what we act on.</caption>
+      <thead><tr><th>actual ↓ · act as →</th><th class="n">0 leave</th><th class="n">1</th><th class="n">2</th><th class="n">3</th><th class="n">4</th></tr></thead>
+      <tbody>
+        <tr><th>0 (healthy)</th><td class="z">0</td><td class="fa">7</td><td class="fa">8</td><td class="fa">9</td><td class="fa">10</td></tr>
+        <tr><th>1 (24-48)</th><td class="miss">200</td><td class="z">0</td><td>7</td><td>8</td><td>9</td></tr>
+        <tr><th>2 (12-24)</th><td class="miss">300</td><td>200</td><td class="z">0</td><td>7</td><td>8</td></tr>
+        <tr><th>3 (6-12)</th><td class="miss">400</td><td>300</td><td>200</td><td class="z">0</td><td>7</td></tr>
+        <tr><th>4 (0-6)</th><td class="miss">500</td><td>400</td><td>300</td><td>200</td><td class="z">0</td></tr>
+      </tbody>
+    </table></div>
+    <p>Red cells are <strong>misses</strong>. Green cells are <strong>false alarms</strong>: servicing a healthy truck. Expected cost of acting as j = Σ<sub>k</sub> P(actual k) × cost[k][j], which is one matrix multiplication: <code>proba @ COST</code>.</p>
+
+    <h3>Worked example: the truck ranked first</h3>
+    <div class="card">
+      <p style="margin-top:0">Truck <b class="mono">12314</b> (validation, time step 139.4). The champion says:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th></th><th class="n">0</th><th class="n">1</th><th class="n">2</th><th class="n">3</th><th class="n">4</th></tr></thead>
+        <tbody>
+          <tr><th>Probability</th><td class="n">0.138</td><td class="n">0.106</td><td class="n">0.174</td><td class="n">0.172</td><td class="n">0.410</td></tr>
+          <tr><th>Expected cost if we act as this</th><td class="n">347.1</td><td class="n">251.3</td><td class="n">159.3</td><td class="n">85.4</td><td class="n"><b>4.9</b></td></tr>
+        </tbody>
+      </table></div>
+      <ul>
+        <li>Leave it: 0.106×200 + 0.174×300 + 0.172×400 + 0.410×500 = <b>347.1</b>.</li>
+        <li>Act as class 4: 0.138×10 + 0.106×9 + 0.174×8 + 0.172×7 = <b>4.9</b>. Cheapest.</li>
+        <li><b>Cost avoided</b> by servicing it = 347.1 − 4.9 = <b>342.2</b>. The largest in the fleet, so rank 1.</li>
+        <li>Reasons (LightGBM's own feature contributions): <code>309_0_rate_all</code>, <code>158_3_share_w</code>, <code>Spec_7</code>.</li>
+      </ul>
+      <p style="margin-bottom:0"><b>What really happened:</b> it was class 0, a false alarm. That is fine: at 86% risk you should still call it in. Good decisions sometimes have bad outcomes; the system is judged on totals.</p>
+    </div>
+    <div class="key"><b class="label">Why argmax fails</b>
+      With 97% healthy trucks, “healthy” is the most likely class for almost every truck. Argmax predicts class 0 nearly always and costs almost as much as the floor (LightGBM: 57,259 vs 57,400). With these prices, a failure risk of only ~2% already makes servicing the cheaper choice.</div>
+    <p>Accuracy is never reported alone. Every table shows <strong>total cost</strong>, <strong>recall of classes 1-4</strong> (share of failing trucks flagged) and <strong>false alarms</strong>.</p>
+  </div>
+</section>
+
+<!-- 09 -->
+<section id="age">
+  <div class="sec-head"><span class="sec-no">09</span><h2>The age finding</h2></div>
+  <div class="body">
+    <p class="lede">The first LightGBM predicted 8.7% average risk on validation, where the truth was 2.7%. Something did not transfer.</p>
+    <p>A Kaplan-Meier estimate (a survival method that handles censoring) gives the share of trucks failing within 48 steps, by age:</p>
+    <figure class="fig">
+      <svg viewBox="0 0 760 250" role="img" aria-label="Bar chart: in train, failure within 48 steps rises with age from 0.8% to 8.7%. In validation, the oldest trucks fail only 1.0%.">
+        <line class="axis" x1="60" y1="200" x2="740" y2="200"/>
+        <g class="t-xs">
+          <line class="grid" x1="60" y1="150" x2="740" y2="150"/><text x="50" y="154" text-anchor="end" class="t-xs">2.5%</text>
+          <line class="grid" x1="60" y1="100" x2="740" y2="100"/><text x="50" y="104" text-anchor="end" class="t-xs">5%</text>
+          <line class="grid" x1="60" y1="50" x2="740" y2="50"/><text x="50" y="54" text-anchor="end" class="t-xs">7.5%</text>
+          <text x="50" y="204" text-anchor="end" class="t-xs">0</text>
+        </g>
+        <!-- scale: 1% = 20px -->
+        <rect x="80" y="184" width="80" height="16" fill="var(--c1)"/><text x="120" y="178" text-anchor="middle" class="t-b t-sm">0.8%</text><text x="120" y="220" text-anchor="middle" class="t-xs">&lt; 100</text>
+        <rect x="190" y="136" width="80" height="64" fill="var(--c2)"/><text x="230" y="130" text-anchor="middle" class="t-b t-sm">3.2%</text><text x="230" y="220" text-anchor="middle" class="t-xs">100-150</text>
+        <rect x="300" y="108" width="80" height="92" fill="var(--c2)"/><text x="340" y="102" text-anchor="middle" class="t-b t-sm">4.6%</text><text x="340" y="220" text-anchor="middle" class="t-xs">150-200</text>
+        <rect x="410" y="88" width="80" height="112" fill="var(--c3)"/><text x="450" y="82" text-anchor="middle" class="t-b t-sm">5.6%</text><text x="450" y="220" text-anchor="middle" class="t-xs">200-250</text>
+        <rect x="520" y="26" width="80" height="174" fill="var(--c4)"/><text x="560" y="20" text-anchor="middle" class="t-b t-sm">8.7%</text><text x="560" y="220" text-anchor="middle" class="t-xs">&gt; 250</text>
+        <rect x="640" y="180" width="80" height="20" fill="var(--ink)"/><text x="680" y="174" text-anchor="middle" class="t-b t-sm">1.0%</text><text x="680" y="220" text-anchor="middle" class="t-xs">&gt; 250</text>
+        <text x="340" y="244" text-anchor="middle" class="t-sm">train, by time step (age)</text>
+        <text x="680" y="244" text-anchor="middle" class="t-sm t-b">validation</text>
+      </svg>
+      <figcaption>In train, older trucks fail far more often. In validation, the oldest trucks fail only 1.0% of the time. An “old means risky” rule learned on train does not hold on new trucks.</figcaption>
+    </figure>
+    <ul>
+      <li><strong>Decision:</strong> remove every feature that mostly measures age: <code>time_step</code>, readout count and the 105 raw cumulative sensors. Keep rates, shares, gaps and specs.</li>
+      <li><strong>Effect:</strong> validation cost fell from 42,036 to 36,628 with no tuning, and the risk factor needed went from 0.30 to 0.82, so the probabilities transfer far better.</li>
+      <li><strong>Check:</strong> “service the oldest trucks first” is <em>worse than random</em> at catching failures (1 vs 2.6 at K = 100).</li>
+      <li><strong>An honest correction:</strong> the first explanation (in Part 2) blamed the dropped censored readouts. The Kaplan-Meier analysis in Part 3 showed the real cause, and the notes were corrected.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 10 -->
+<section id="schedule">
+  <div class="sec-head"><span class="sec-no">10</span><h2>The scheduler</h2></div>
+  <div class="body">
+    <p><strong>Cost avoided</strong> = expected cost if we leave the truck − expected cost of the best urgent action (classes 1-4). With equal job lengths, the best plan is simply <strong>the K largest values</strong>. That is a ranking, and it is optimal.</p>
+    <div class="table-wrap"><table>
+      <caption>Failing trucks among the K chosen, validation (136 failing trucks among 5,046)</caption>
+      <thead><tr><th class="n">K</th><th class="n">Random</th><th class="n">Oldest first</th><th class="n">Logistic regression</th><th class="n">LightGBM no age</th><th class="n">Survival forest</th><th class="n">Perfect knowledge</th></tr></thead>
+      <tbody>
+        <tr><td class="n">50</td><td class="n">1.4</td><td class="n">1</td><td class="n">3</td><td class="n"><b>8</b></td><td class="n">7</td><td class="n">50</td></tr>
+        <tr><td class="n">100</td><td class="n">2.6</td><td class="n">1</td><td class="n">3</td><td class="n">13</td><td class="n"><b>15</b></td><td class="n">100</td></tr>
+        <tr><td class="n">250</td><td class="n">6.9</td><td class="n">2</td><td class="n">9</td><td class="n">29</td><td class="n"><b>30</b></td><td class="n">136</td></tr>
+      </tbody>
+    </table></div>
+    <h3>When jobs take different time: a knapsack</h3>
+    <p>If a class 4 job takes 12 hours and a class 1 job 4, “top K” no longer fits a fixed number of workshop hours. A 0/1 knapsack (OR-Tools CP-SAT) chooses the set with the most cost avoided that fits the hours. With <span class="tag sim">simulated</span> job hours of 4/8/12 and 800 hours, it services 181 trucks and catches 16 failures. Ranking until the hours run out services 99 and catches 13.</p>
+  </div>
+</section>
+
+<!-- 11 -->
+<section id="results">
+  <div class="sec-head"><span class="sec-no">11</span><h2>Results, read carefully</h2></div>
+  <div class="body">
+    <p>The test set was scored <strong>once</strong>, after the champion, challenger, risk factors and K values were frozen. 5,045 trucks, 142 of them failing within 48 steps.</p>
+    <div class="table-wrap"><table>
+      <caption>Test set, every flagged truck serviced</caption>
+      <thead><tr><th>Model</th><th class="n">Total cost</th><th class="n">Recall 1-4</th><th class="n">Failing flagged</th><th class="n">False alarms</th></tr></thead>
+      <tbody>
+        <tr><td>Floor (always healthy)</td><td class="n">56,100</td><td class="n">0%</td><td class="n">0 of 142</td><td class="n">0</td></tr>
+        <tr class="hi"><td>Champion: LightGBM, no age</td><td class="n">38,333</td><td class="n">62.7%</td><td class="n">89 of 142</td><td class="n">1,450</td></tr>
+        <tr><td>Challenger: random survival forest</td><td class="n">38,390</td><td class="n">71.8%</td><td class="n">102 of 142</td><td class="n">2,134</td></tr>
+      </tbody>
+    </table></div>
+    <div class="warn"><b class="label">The −32% is not the workshop's number</b>
+      38,333 is 31.7% below doing nothing, but only if the workshop services <em>every</em> flagged truck: 1,539 trucks, 31% of the fleet. It pays off only because a false alarm is assumed to cost 7-10 against 200-500 for a miss.</div>
+    <div class="table-wrap"><table>
+      <caption>Test set, workshop limited to K trucks (champion)</caption>
+      <thead><tr><th class="n">K</th><th class="n">Failing in the top K</th><th class="n">Random (mean of 200)</th><th class="n">Lift</th><th class="n">Fleet cost</th><th class="n">vs doing nothing</th></tr></thead>
+      <tbody>
+        <tr><td class="n">50</td><td class="n">7</td><td class="n">1.3</td><td class="n">5.4×</td><td class="n">53,553</td><td class="n">−4.5%</td></tr>
+        <tr class="hi"><td class="n">100</td><td class="n">13</td><td class="n">2.9</td><td class="n">4.5×</td><td class="n">51,614</td><td class="n">−8.0%</td></tr>
+        <tr><td class="n">250</td><td class="n">25</td><td class="n">7.2</td><td class="n">3.5×</td><td class="n">48,951</td><td class="n">−12.7%</td></tr>
+      </tbody>
+    </table></div>
+    <h3>What this means in plain words</h3>
+    <ul>
+      <li><strong>The ranking works:</strong> the list holds 3.5 to 5.4 times more failing trucks than a random list.</li>
+      <li><strong>It does not catch most failures at small K:</strong> 13 of 142 at K = 100. Most failing trucks look normal in the sensors until late.</li>
+      <li><strong>Validation was optimistic, as expected:</strong> champion −38.5% on validation vs −31.7% on test, because the risk factor was chosen on validation.</li>
+      <li><strong>Exact timing is weak:</strong> classes 1 and 2 are almost never named exactly; most alarms say “0 to 6”. That is fine for ranking, weak for planning dates.</li>
+      <li><strong>Calibration did not help on validation:</strong> the uncalibrated no-age LightGBM scored 34,166, below the calibrated champion's 35,304. Calibration was fitted on train trucks that carry the train age pattern. This was noticed after the test score, so the champion was not changed.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 12 -->
+<section id="sensitivity">
+  <div class="sec-head"><span class="sec-no">12</span><h2>Cost sensitivity</h2></div>
+  <div class="body">
+    <p class="lede">Every result above depends on one assumption: a false alarm is cheap. What if calling in a healthy truck costs more?</p>
+    <p><strong>Method</strong> (<code>src/sensitivity.py</code>, validation only): keep the champion's probabilities fixed. Change only the false-alarm row of the cost matrix to F, F+1, F+2, F+3 for F = 7 (base), 25, 50, 100, 200. Misses still cost 200-500. Decide and score each scenario with its own matrix. At capacity K, the workshop skips trucks whose expected cost avoided is negative.</p>
+    <p><strong>Break-even risk</strong>: the failure probability above which servicing a soon-to-fail truck pays. Leaving costs p × 500; servicing costs (1 − p) × (F + 3). They are equal at p = (F + 3) / (503 + F).</p>
+    <figure class="fig">
+      <svg viewBox="0 0 820 340" role="img" aria-label="Line chart of cost saving versus false alarm cost on validation. Servicing every flagged truck saves 38.5% at 7, 16.7% at 25, 5.6% at 50, minus 1.5% at 100, minus 3.1% at 200. At K equals 250: 18.7, 11.8, 5.6, minus 1.5, minus 3.1. At K equals 100: 9.1, 6.4, 2.6, minus 1.5, minus 3.1.">
+        <!-- x positions for F = 7, 25, 50, 100, 200 ; y: 40% at 30, -5% at 285 => 1% = 5.667px ; y(v)=30+(40-v)*5.667 -->
+        <line class="grid" x1="80" y1="30" x2="660" y2="30"/><text x="70" y="34" text-anchor="end" class="t-xs">40%</text>
+        <line class="grid" x1="80" y1="86.7" x2="660" y2="86.7"/><text x="70" y="91" text-anchor="end" class="t-xs">30%</text>
+        <line class="grid" x1="80" y1="143.3" x2="660" y2="143.3"/><text x="70" y="148" text-anchor="end" class="t-xs">20%</text>
+        <line class="grid" x1="80" y1="200" x2="660" y2="200"/><text x="70" y="204" text-anchor="end" class="t-xs">10%</text>
+        <line x1="80" y1="256.7" x2="660" y2="256.7" stroke="var(--ink)" stroke-width="1.4"/><text x="70" y="261" text-anchor="end" class="t-xs t-b">0</text>
+        <rect x="80" y="256.7" width="580" height="28.3" fill="#fbe9e6" opacity="0.7"/>
+        <text x="652" y="279" text-anchor="end" class="t-xs" style="fill:var(--c4)">costs more than doing nothing</text>
+        <g class="t-xs">
+          <text x="100" y="306" text-anchor="middle">7</text><text x="240" y="306" text-anchor="middle">25</text><text x="380" y="306" text-anchor="middle">50</text><text x="520" y="306" text-anchor="middle">100</text><text x="640" y="306" text-anchor="middle">200</text>
+          <text x="100" y="321" text-anchor="middle" class="t-xs">(base)</text>
+        </g>
+        <text x="370" y="334" text-anchor="middle" class="t-sm">cost of one false alarm (a miss costs 200-500)</text>
+        <!-- all flagged: 38.5,16.7,5.6,-1.5,-3.1 -->
+        <polyline fill="none" stroke="var(--c4)" stroke-width="3" points="100,38.5 240,162 380,224.9 520,265.2 640,274.3"/>
+        <g fill="var(--c4)"><circle cx="100" cy="38.5" r="4.5"/><circle cx="240" cy="162" r="4.5"/><circle cx="380" cy="224.9" r="4.5"/><circle cx="520" cy="265.2" r="4.5"/><circle cx="640" cy="274.3" r="4.5"/></g>
+        <!-- K=250: 18.7,11.8,5.6 -->
+        <polyline fill="none" stroke="var(--c2)" stroke-width="2.5" points="100,150.7 240,189.8 380,224.9 520,265.2 640,274.3"/>
+        <g fill="var(--c2)"><circle cx="100" cy="150.7" r="4"/><circle cx="240" cy="189.8" r="4"/></g>
+        <!-- K=100: 9.1,6.4,2.6 -->
+        <polyline fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="6 4" points="100,205.1 240,220.4 380,241.9 520,265.2 640,274.3"/>
+        <g fill="var(--ink)"><circle cx="100" cy="205.1" r="4"/><circle cx="240" cy="220.4" r="4"/><circle cx="380" cy="241.9" r="4"/></g>
+        <!-- labels -->
+        <text x="112" y="34" class="t-sm t-b" style="fill:var(--c4)">38.5% service every flagged truck</text>
+        <text x="112" y="146" class="t-sm t-b" style="fill:#b5641f">18.7% top 250</text>
+        <text x="112" y="198" class="t-sm t-b">9.1% top 100</text>
+        <!-- side panel -->
+        <text x="690" y="40" class="t-b t-sm">Break-even risk</text>
+        <g class="t-sm"><text x="690" y="64">F = 7 → 2.0%</text><text x="690" y="84">F = 25 → 5.3%</text><text x="690" y="104">F = 50 → 9.6%</text><text x="690" y="124">F = 100 → 17.1%</text><text x="690" y="144">F = 200 → 28.9%</text></g>
+        <text x="690" y="180" class="t-b t-sm">Failing in top 100</text>
+        <text x="690" y="200" class="t-sm">13 at F = 7, 25, 50</text>
+      </svg>
+      <figcaption>Validation, champion probabilities fixed. The saving shrinks fast as false alarms get dearer and turns negative between F = 50 and F = 100.</figcaption>
+    </figure>
+    <div class="table-wrap"><table>
+      <caption>Validation (5,046 trucks, 136 failing). Saving = total cost below doing nothing (57,400).</caption>
+      <thead><tr><th class="n">False alarm cost</th><th class="n">Break-even risk</th><th class="n">Trucks flagged</th><th class="n">Recall 1-4</th><th class="n">False alarms</th><th class="n">Saving, all flagged</th><th class="n">Top 100: serviced / failing / saving</th></tr></thead>
+      <tbody>
+        <tr class="hi"><td class="n">7 (base)</td><td class="n">2.0%</td><td class="n">1,797</td><td class="n">69.1%</td><td class="n">1,703</td><td class="n">38.5%</td><td class="n">100 / 13 / 9.1%</td></tr>
+        <tr><td class="n">25</td><td class="n">5.3%</td><td class="n">364</td><td class="n">30.9%</td><td class="n">322</td><td class="n">16.7%</td><td class="n">100 / 13 / 6.4%</td></tr>
+        <tr><td class="n">50</td><td class="n">9.6%</td><td class="n">142</td><td class="n">16.2%</td><td class="n">120</td><td class="n">5.6%</td><td class="n">100 / 13 / 2.6%</td></tr>
+        <tr class="neg"><td class="n">100</td><td class="n">17.1%</td><td class="n">51</td><td class="n">5.9%</td><td class="n">43</td><td class="n">−1.5%</td><td class="n">51 / 8 / −1.5%</td></tr>
+        <tr class="neg"><td class="n">200</td><td class="n">28.9%</td><td class="n">21</td><td class="n">2.9%</td><td class="n">17</td><td class="n">−3.1%</td><td class="n">21 / 4 / −3.1%</td></tr>
+      </tbody>
+    </table></div>
+    <h3>What it teaches</h3>
+    <ol class="steps">
+      <li><strong>The ranking is robust.</strong> The top 100 holds the same 13 failing trucks at F = 7, 25 and 50. Who is at the top barely depends on the prices.</li>
+      <li><strong>The value is not.</strong> The money saved depends heavily on the price of a false alarm. The system pays while a false alarm costs up to about a tenth of a missed imminent failure (F ≈ 50).</li>
+      <li><strong>The top probabilities are slightly too high.</strong> At F = 100 the model flags 51 trucks it believes are above 17.1% risk, but only 8 of them (16%) fail. When decisions need high confidence, the overestimate starts to cost money.</li>
+      <li><strong>What a real workshop must supply:</strong> its true cost of a visit and of a breakdown. With those, the same code gives the right K and the right threshold.</li>
+    </ol>
+    <p class="mono" style="font-size:13px;color:var(--ink-2)">Caveat: validation numbers, with the risk factor chosen on validation, so they are on the optimistic side. Full table: reports/cost_sensitivity.md</p>
+  </div>
+</section>
+
+<!-- 13 -->
+<section id="mlops">
+  <div class="sec-head"><span class="sec-no">13</span><h2>MLOps: registry, flows, drift</h2></div>
+  <div class="body">
+    <figure class="fig">
+      <svg viewBox="0 0 900 230" role="img" aria-label="Lifecycle loop: train flow produces a candidate, registry promotes it if validation cost is strictly lower, champion is exported and served, monitoring flow checks drift and triggers retraining; rollback moves champion back.">
+        <rect class="box" x="10" y="80" width="150" height="66" rx="6"/><text x="85" y="106" text-anchor="middle" class="t-b">Train flow</text><text x="85" y="126" text-anchor="middle" class="t-xs">Prefect</text>
+        <path class="arrow" d="M160 113 H210"/>
+        <rect class="box" x="213" y="80" width="170" height="66" rx="6"/><text x="298" y="106" text-anchor="middle" class="t-b">New candidate</text><text x="298" y="126" text-anchor="middle" class="t-xs">registered in MLflow</text>
+        <path class="arrow" d="M383 113 H433"/>
+        <polygon points="520,70 610,113 520,156 430,113" class="box-y"/><text x="520" y="109" text-anchor="middle" class="t-b t-sm">validation cost</text><text x="520" y="125" text-anchor="middle" class="t-b t-sm">strictly lower?</text>
+        <path class="arrow" d="M610 113 H660"/><text x="626" y="104" class="t-xs">yes</text>
+        <rect class="box-ink" x="663" y="80" width="140" height="66" rx="6"/><text x="733" y="106" text-anchor="middle" class="t-b on-ink">champion</text><text x="733" y="126" text-anchor="middle" class="t-xs on-ink" style="fill:#ffe680">served by the API</text>
+        <path class="arrow" d="M520 156 V196"/><text x="528" y="182" class="t-xs">no → stays a challenger</text>
+        <path class="arrow-d" d="M733 80 V40 H85 V78"/><text x="300" y="34" class="t-xs">monitor flow: drift checks; an alert is logged as a warning (retrain or roll back by hand)</text>
+        <path class="arrow-d" d="M803 128 C 860 128, 860 200, 733 200 C 700 200, 700 170, 720 148"/><text x="770" y="222" class="t-xs">rollback: previous champion</text>
+      </svg>
+    </figure>
+    <div class="two">
+      <div class="card">
+        <h3 style="margin-top:0">Registry</h3>
+        <ul>
+          <li>Every training run is logged to MLflow (store: <code>mlflow.db</code>) with fixed seeds.</li>
+          <li>Model <code>fleet-health</code>: v1 LightGBM no age = <b>champion</b>, v4 survival forest = <b>challenger</b>.</li>
+          <li>A candidate is promoted only if its validation cost is <em>strictly</em> lower.</li>
+          <li><b>Rollback</b> moves “champion” back to the version saved in the tag <code>previous_champion_version</code>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Flows (Prefect)</h3>
+        <ul>
+          <li><b>train</b>: ingest → checks → train → survival → registry → fleet snapshot → UI summary. Ran end to end and reproduced the same costs.</li>
+          <li><b>monitor</b>: runs the drift checks and logs an alert as a warning. Retraining or rollback is a manual decision.</li>
+        </ul>
+      </div>
+    </div>
+    <h3>Drift checks (Evidently, champion's top 20 features, 2,000 trucks per side)</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Comparison</th><th>Kind</th><th class="n">Features drifted</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>Train vs validation</td><td><span class="tag real">real</span></td><td class="n">7 of 20</td><td>Real shift: the age difference from section 09</td></tr>
+        <tr><td>Validation half A vs half B</td><td><span class="tag sim">simulated</span> arrivals</td><td class="n">0 of 20</td><td>No drift, as expected</td></tr>
+        <tr><td>Half B with ×1.5 injected on 10 features</td><td><span class="tag sim">simulated</span> drift</td><td class="n">9 of 20</td><td>Alert (threshold: more than 30% of features)</td></tr>
+      </tbody>
+    </table></div>
+    <p>The second and third rows show the alarm stays quiet when nothing changes and fires when something does. That is how you test a monitor.</p>
+  </div>
+</section>
+
+<!-- 14 -->
+<section id="serving">
+  <div class="sec-head"><span class="sec-no">14</span><h2>Serving: API, board, Docker</h2></div>
+  <div class="body">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Endpoint</th><th>What it returns</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /health</code></td><td>Status, which model is loaded, its risk factor and the fleet size</td></tr>
+        <tr><td><code>POST /predict</code></td><td>Raw readouts + specs in → probabilities, decision, cost avoided, reasons out (features computed from the readouts sent, nothing else)</td></tr>
+        <tr><td><code>GET /schedule?k=</code></td><td>The top-K trucks of the fleet snapshot</td></tr>
+        <tr><td><code>GET /summary</code></td><td>Test results and the validation catch curve, for the board's evidence section</td></tr>
+        <tr><td><code>/</code></td><td>The React board itself</td></tr>
+      </tbody>
+    </table></div>
+    <p>The “fleet” on the board is the validation trucks at their last readout. It is a <span class="tag sim">simulated</span> fleet; there is no live data feed.</p>
+    <h3>The board (React 19, Vite, TypeScript)</h3>
+    <ul>
+      <li>A capacity control for K; the ranked table is cut by a <strong>capacity line</strong> after row K, and trucks below it are dimmed.</li>
+      <li>Each truck shows a strip of its failure risk by time left; click it for its probabilities, the expected cost of every decision and its reasons in plain words.</li>
+      <li>An evidence section: the catch curve against random, the one-time test table, fleet cost at each K, and the limits.</li>
+    </ul>
+    <h3>Reasons, done right</h3>
+    <p>LightGBM's <code>pred_contrib</code> gives every feature's push on each class's score. With softmax, the odds of class k against class 0 move with (push on k − push on 0). So a reason's strength is that difference, averaged over classes 1-4 and weighted by the truck's own failure-class mix.</p>
+    <h3>One command</h3>
+    <p>A two-stage Dockerfile builds the UI with Node, then copies it into a slim Python image with the API. Docker Compose mounts <code>models/</code> and <code>data/processed/</code> read-only and checks <code>/health</code>. GitHub Actions runs pytest, builds the UI and builds the image (written, not yet run: no remote).</p>
+  </div>
+</section>
+
+<!-- 15 -->
+<section id="tests">
+  <div class="sec-head"><span class="sec-no">15</span><h2>Tests and the rules</h2></div>
+  <div class="body">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Rule</th><th>How it is enforced</th></tr></thead>
+      <tbody>
+        <tr><td>Features use only current and earlier readouts</td><td><code>tests/test_leakage.py</code>: future readouts altered, past features unchanged</td></tr>
+        <tr><td>Split by vehicle, never by row</td><td><code>tests/test_splits.py</code>: no truck in two sets</td></tr>
+        <tr><td>Label boundaries</td><td><code>tests/test_labels.py</code>: every edge (0, 6, 6.1, 12, 24, 48, 48.1) and censoring</td></tr>
+        <tr><td>Models and thresholds chosen on validation</td><td>Risk factor grid searched on validation only; test never loaded during training</td></tr>
+        <tr><td>Test scored once</td><td><code>src/final_test.py</code> refuses to run if the result exists</td></tr>
+        <tr><td>Never accuracy alone</td><td>Every table: total cost, recall 1-4, false alarms</td></tr>
+        <tr><td>Cost logic</td><td><code>tests/test_evaluate.py</code>: expected cost, cheapest class, scenario matrix, break-even risk</td></tr>
+        <tr><td>Scheduler, data checks, registry, API</td><td><code>test_schedule</code>, <code>test_checks</code>, <code>test_registry</code>, <code>test_api</code></td></tr>
+      </tbody>
+    </table></div>
+    <p><code>pytest -q</code>: 42 passed. Tests that need the real data or a trained model skip themselves in CI.</p>
+  </div>
+</section>
+
+<!-- 16 -->
+<section id="limits">
+  <div class="sec-head"><span class="sec-no">16</span><h2>Limits</h2></div>
+  <div class="body">
+    <ul>
+      <li><strong>Anonymised data:</strong> no sensor has a physical meaning, so reasons are codes, not “oil pressure”.</li>
+      <li><strong>Unknown time unit:</strong> “48 steps” could be days, hours or something else.</li>
+      <li><strong>Assumed costs and capacity:</strong> the cost matrix, K and job hours are this project's choices. Section 12 shows how much that matters.</li>
+      <li><strong>Simulated fleet and drift:</strong> the live fleet is validation replayed; drift was injected on purpose.</li>
+      <li><strong>Most failures are missed at small K:</strong> a ranking 3.5-5× better than chance, not a crystal ball.</li>
+      <li><strong>Exact timing is weak:</strong> the model mostly says “0-6” when it raises an alarm.</li>
+      <li><strong>Risk factor and age shift:</strong> one scalar corrects a shift between train and validation; a better fix would be weighting training readouts or more data from new trucks.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 17 -->
+<section id="interview">
+  <div class="sec-head"><span class="sec-no">17</span><h2>Interview questions</h2></div>
+  <div class="body">
+    <p>Short answers you should be able to give from memory. Open each one.</p>
+    <details><summary>Why not just report accuracy?</summary><div>
+      <p>97.3% of trucks are healthy, so “always healthy” is 97.3% accurate and useless. Mistakes have different prices, so the right score is total cost, plus recall of failing trucks and the number of false alarms.</p></div></details>
+    <details><summary>Why predict the cheapest class instead of the most likely one?</summary><div>
+      <p>A miss costs 200-500 and a false alarm 7-10. Even a 2% failure risk makes servicing the cheaper choice. Argmax ignores the prices and predicts “healthy” almost always.</p></div></details>
+    <details><summary>Why did you drop some training readouts?</summary><div>
+      <p>For trucks that were not repaired, the last 48 steps before the study end are right-censored: the truck might have failed just after the study stopped. Their class is unknown, so they are dropped from classification (18.1%). The survival forest uses them, because survival models handle censoring.</p></div></details>
+    <details><summary>How do you know there is no data leakage?</summary><div>
+      <p>Features use groupby + diff/shift after sorting by time, so they only look back. A test changes and deletes future readouts and checks that past features are identical. Splits are by truck, also tested. The test set was scored once by a script that refuses to run twice.</p></div></details>
+    <details><summary>What was the most surprising finding?</summary><div>
+      <p>Age does not transfer. In train, failure risk rises from 0.8% to 8.7% with age; in validation the oldest trucks fail only 1.0%. Removing age features cut validation cost from 42,036 to 36,628, and “oldest first” is worse than random. I also had to correct my first explanation of the gap, which I had blamed on censoring.</p></div></details>
+    <details><summary>Is the scheduler just a sort?</summary><div>
+      <p>With equal job lengths, yes, and sorting by expected cost avoided is optimal. With different job hours it becomes a 0/1 knapsack, solved with OR-Tools CP-SAT: with simulated hours it caught 16 failures in 800 hours against 13 for ranking.</p></div></details>
+    <details><summary>The model cut cost by 32%. Is that real?</summary><div>
+      <p>On the test set, yes, but it means servicing all 1,539 flagged trucks (31% of the fleet), and it depends on false alarms being cheap. With a workshop limited to 100 trucks, cost falls 8%, and the list holds 13 failing trucks against 2.9 for a random list.</p></div></details>
+    <details><summary>What if a false alarm costs more than you assumed?</summary><div>
+      <p>I tested it on validation. The ranking stays the same (13 failing in the top 100 for false-alarm costs 7 to 50), but the saving drops from 38.5% to 5.6% at 50 and turns negative near 100. The system pays while a visit costs up to about a tenth of an imminent breakdown. A real workshop should plug in its real prices.</p></div></details>
+    <details><summary>Why LightGBM over the survival forest as champion?</summary><div>
+      <p>Lowest validation cost (35,304 vs 37,237). On test they ended almost equal (38,333 vs 38,390); the forest flags more failures but with more false alarms. It stays as the challenger in the registry.</p></div></details>
+    <details><summary>How would this run in production?</summary><div>
+      <p>A Prefect train flow retrains and registers a candidate; it is promoted only if validation cost is strictly lower; rollback restores the previous champion. A monitor flow checks drift with Evidently. The API serves the champion; Docker Compose starts it; CI runs tests and builds the image.</p></div></details>
+    <details><summary>What would you do next with more time?</summary><div>
+      <p>Get real visit and breakdown costs; fix the age shift properly (weight training readouts by the chance of not being censored, or recalibrate on recent trucks); tune hyperparameters; improve exact timing for classes 1-2; and feed live readouts instead of the simulated fleet.</p></div></details>
+  </div>
+</section>
+
+<!-- 18 -->
+<section id="run">
+  <div class="sec-head"><span class="sec-no">18</span><h2>How to run it</h2></div>
+  <div class="body">
+<pre><span class="c"># once: Python 3.12, data extracted to 2024-34-3/2024-34-3/data/</span>
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+
+<span class="c"># build everything (about 5 minutes)</span>
+python -m flows.pipeline train
+
+<span class="c"># or step by step</span>
+python -m src.ingest
+python -m src.checks
+python -m src.train
+python -m src.survival
+python -m src.registry bootstrap
+python -m src.predict
+python -m src.schedule
+python -m src.summary
+python -m src.sensitivity
+
+<span class="c"># start the board and API: http://localhost:8000</span>
+docker compose up --build
+
+<span class="c"># other</span>
+pytest -q
+python -m flows.pipeline monitor
+python -m src.registry status
+python -m src.registry rollback
+mlflow ui --backend-store-uri sqlite:///mlflow.db</pre>
+  </div>
+</section>
+
+<!-- 19 -->
+<section id="glossary">
+  <div class="sec-head"><span class="sec-no">19</span><h2>Glossary</h2></div>
+  <div class="body">
+    <dl class="gloss">
+      <dt>Readout</dt><dd>One snapshot of a truck's 105 sensor numbers at a time step.</dd>
+      <dt>Time left</dt><dd>Steps between a readout and the end of the study (repair or end of observation).</dd>
+      <dt>Right-censoring</dt><dd>We know a truck survived until some point, but not what happened after.</dd>
+      <dt>Floor</dt><dd>The do-nothing baseline: every truck called healthy.</dd>
+      <dt>Calibration</dt><dd>Adjusting scores so that “20% risk” really fails about 20% of the time.</dd>
+      <dt>Risk factor</dt><dd>One number that scales failure probabilities, chosen on validation (0.819 for the champion).</dd>
+      <dt>Expected cost</dt><dd>Probability-weighted cost of a decision: <code>proba @ COST</code>.</dd>
+      <dt>Cost avoided</dt><dd>Expected cost if left alone minus expected cost of the best service decision. The ranking key.</dd>
+      <dt>Recall 1-4</dt><dd>Share of trucks that fail within 48 steps that the model flags.</dd>
+      <dt>False alarm</dt><dd>A healthy truck that the model flags.</dd>
+      <dt>Lift</dt><dd>How many times more failing trucks a list holds than a random list of the same size.</dd>
+      <dt>Break-even risk</dt><dd>Failure probability at which servicing and leaving cost the same.</dd>
+      <dt>Kaplan-Meier</dt><dd>A survival estimate that uses censored trucks correctly.</dd>
+      <dt>Survival curve S(t)</dt><dd>Probability a truck still works after t steps.</dd>
+      <dt>Knapsack</dt><dd>Choosing items with the most value that fit a capacity, here workshop hours.</dd>
+      <dt>Champion / challenger</dt><dd>The served model, and the best alternative kept ready in the registry.</dd>
+      <dt>Drift</dt><dd>New data whose distribution differs from the data the model learned on.</dd>
+    </dl>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  Data: SCANIA Component X, version 3, CC BY 4.0, <a href="https://doi.org/10.5878/bnh5-ka77">doi.org/10.5878/bnh5-ka77</a>; paper <a href="https://arxiv.org/html/2401.15199v2">arXiv 2401.15199</a>.
+  Costs, capacity and job hours are this project's assumptions. Fleet replay and injected drift are simulated. Every number in these notes comes from the project's reports.
+</footer>
+</body>
+</html>

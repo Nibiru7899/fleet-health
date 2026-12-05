@@ -118,6 +118,18 @@ arrival and injected drift.
   builds the UI in a node stage; compose is now one service (board at :8000). Checked in the browser at
   desktop, 375 px and a narrow pane. The Streamlit `dashboard/app.py` is kept for local use only.
 - `pytest -q`: 40 passed (new: /summary shape, UI served).
+- Review (2026-12-05): labels, past-only features, vehicle splits, validation-only choices and the
+  test-once guard checked; single-truck scoring matches fleet scoring (spec categories are remapped by
+  LightGBM). Fixed: "why" reasons now use contribution to class k minus class 0 (softmax), weighted by
+  the truck's failure-class mix (scores unchanged, reasons changed). Clarified everywhere that -31.7%
+  means servicing all 1,539 flagged trucks; at K=50/100/250 fleet cost falls 4.5/8.0/12.7%.
+  Finding stated in README: uncalibrated no-age LightGBM scored 34,166 on validation (better than the
+  calibrated champion 35,304); not acted on because the test set was already scored.
+- Cost sensitivity (`src/sensitivity.py`, validation only, champion probabilities fixed; reports/cost_sensitivity.md):
+  false-alarm cost 7 / 25 / 50 / 100 / 200 -> saving if all flagged 38.5 / 16.7 / 5.6 / -1.5 / -3.1%;
+  top 100 always holds 13 failing trucks up to 50 (ranking robust, value not). Break-even risk (F+3)/(503+F).
+  `cost_matrix(false_alarm)` added to src/evaluate.py; tests added (42 pass).
+- Project notes for learning and interviews: docs/notes.html (self-contained, checked at desktop and 375 px).
 - Not done / not verified: CI workflow not run (no GitHub remote, now also builds the UI); demo video
   not made; UI and packaging changes not committed.
 
