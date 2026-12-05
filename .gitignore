@@ -16,3 +16,7 @@ mlartifacts/
 __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
+
+# models and tracking
+models/
+mlflow.db

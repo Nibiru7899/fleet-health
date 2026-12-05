@@ -109,7 +109,51 @@ Anonymised data, unknown time unit, assumed costs and capacity, simulated live
 arrival and injected drift.
 
 ## Status
-- Current part: 1 done (2026-12-05). Part 2 not started.
+- Current part: 2 done, awaiting review (2026-12-05). Part 3 not started.
+
+### Part 2: decisions and results (full table: reports/part2_validation.md)
+Setup (`src/train.py`, `src/evaluate.py`, `src/features.py`)
+- Train vehicles split 80/20 by vehicle (repaired share kept equal): 80% fit, 20% (4,709 vehicles)
+  for LightGBM early stopping and calibration. Validation is only scored. Test not touched.
+- Fit sample: all class 1-4 readouts + a random 20% of class 0 readouts with weight 5 (163,910 rows).
+- Calibration: sigmoid per class (`CalibratedClassifierCV(FrozenEstimator(...))`), calibration
+  rows weighted 1/(readouts of the vehicle) so each vehicle counts once, like validation.
+- Prediction: class with the lowest expected cost (`proba @ COST`). With these costs a ~2% failure
+  risk is already enough to flag a truck, because a miss costs 200-500 and a false alarm 7-10.
+- Models: floor; logistic regression on the latest readout (time_step + 105 raw sensors, log1p,
+  median impute, scale); LightGBM on 334 features (raw, dt, n_readouts, counter rates over 1 / 5 /
+  all readouts, histogram shares overall and over the last 5 readouts, specs). Seed 42.
+  MLflow runs in experiment `part2-models`, store `mlflow.db` (`mlflow ui --backend-store-uri sqlite:///mlflow.db`).
+
+Validation results (5,046 vehicles, 136 in classes 1-4; costs are assumptions)
+| model | decision | total cost | recall 1-4 | false alarms |
+|---|---|---|---|---|
+| floor | always 0 | 57,400 | 0% | 0 |
+| logreg, calibrated | min expected cost | 48,198 | 75.7% | 2,921 |
+| LightGBM, raw | min expected cost | 40,104 | 86.8% | 3,171 |
+| LightGBM, calibrated | min expected cost | 42,036 | 94.9% | 3,797 |
+| LightGBM, calibrated | min expected cost, risk x0.30 chosen on validation | 39,165 | 59.6% | 1,438 |
+- Argmax predicts almost only class 0 for every model (cost close to the floor): this is why
+  the cost-based decision matters.
+- Ranking of "any failure" (1 - p0) on validation: AUC logreg 0.625, LightGBM 0.703.
+- Champion for now: LightGBM, calibrated, risk factor 0.30. The 39,165 is optimistic because the
+  factor was chosen on the same validation set. The honest number comes from test in part 5.
+
+Key finding: training labels overstate risk late in a vehicle's life
+- On held-out train vehicles the calibrated LightGBM is well calibrated (mean predicted risk 2.7%,
+  actual 2.7%). On validation it predicts 8.7% mean risk, actual 2.7%.
+- Validation is scored at each vehicle's last readout (mean time_step 191; average train readout 102).
+- Cause: dropping censored readouts removes the last 48 steps of every non-repaired truck, so
+  among old readouts the repaired trucks are over-represented (last labelled train readout:
+  9.6% in classes 1-4). The model learns "old = risky".
+- The validation-chosen factor (0.30) matches the size of that gap (2.7 / 8.7 = 0.31).
+- Proper fixes to try: the survival model in part 3 (handles censoring directly), or weighting
+  training readouts by the inverse probability of not being censored.
+
+Open
+- Classes 1 and 2 are almost never predicted exactly (recall 0-21%); most failures are flagged as
+  class 4. Fine for the scheduler (it ranks by risk), weak for exact class.
+- No hyperparameter search yet; LightGBM settings are reasonable defaults.
 
 ### Part 1: decisions and results
 Setup
