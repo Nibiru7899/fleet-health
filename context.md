@@ -130,8 +130,13 @@ arrival and injected drift.
   top 100 always holds 13 failing trucks up to 50 (ranking robust, value not). Break-even risk (F+3)/(503+F).
   `cost_matrix(false_alarm)` added to src/evaluate.py; tests added (42 pass).
 - Project notes for learning and interviews: docs/notes.html (self-contained, checked at desktop and 375 px).
-- Not done / not verified: CI workflow not run (no GitHub remote, now also builds the UI); demo video
-  not made; UI and packaging changes not committed.
+- Planner settings (2026-12-05): `cost_matrix(false_alarm, breakdown)` (breakdown scales the "too late" cells by
+  B/500), `break_even_risk` moved to src/evaluate.py, `plan_fleet` in src/schedule.py (never picks trucks with
+  cost avoided <= 0; trucks or hours via knapsack), `GET /plan` in the API (outcome on the simulated fleet).
+  Board: "Your workshop's numbers" panel (visit cost, breakdown cost, trucks or hours, job hours), verdict with
+  break-even risk, settings in the URL. Defaults reproduce earlier numbers (13 caught at 100, -9.1%); visit 100 ->
+  only 51 trucks worth it (matches reports/cost_sensitivity.md). pytest: 47 passed. Checked in the browser (desktop, 375 px).
+- Not done / not verified: CI workflow not run yet; demo video not made.
 
 ### Part 5: decisions and results
 - Data checks (`src/checks.py`, Pandera): strict columns, sensors >= 0, unique (vehicle, time_step),

@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from src.config import PROCESSED_DIR, ROOT
-from src.evaluate import N_CLASSES, cost_matrix
+from src.evaluate import N_CLASSES, break_even_risk, cost_matrix
 from src.predict import FLEET_PATH
 from src.schedule import K_VALUES, top_k
 from src.train import markdown_table
@@ -22,15 +22,6 @@ from src.train import markdown_table
 FALSE_ALARM_PRICES: tuple[float, ...] = (7.0, 25.0, 50.0, 100.0, 200.0)
 REPORT = ROOT / "reports" / "cost_sensitivity.md"
 OUT_JSON = PROCESSED_DIR / "cost_sensitivity.json"
-
-
-def break_even_risk(false_alarm: float) -> float:
-    """Failure risk above which servicing beats leaving, for a truck that would fail within 6 steps.
-
-    Leave:   p * 500          Service as class 4:   (1 - p) * (false_alarm + 3)
-    """
-    fa4 = false_alarm + 3
-    return fa4 / (500 + fa4)
 
 
 def scenario(proba: np.ndarray, y: np.ndarray, false_alarm: float) -> dict:

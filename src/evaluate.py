@@ -19,15 +19,31 @@ COST: np.ndarray = np.array(
 N_CLASSES: int = COST.shape[0]
 
 
-def cost_matrix(false_alarm: float = 7.0) -> np.ndarray:
-    """The cost matrix with a different price for servicing a healthy truck (actual class 0).
+def cost_matrix(false_alarm: float = 7.0, breakdown: float = 500.0) -> np.ndarray:
+    """The cost matrix with a workshop's own prices.
 
-    Row 0 becomes false_alarm, +1, +2, +3 for predicted classes 1-4 (the base matrix is 7, 8, 9, 10).
-    All other cells are unchanged. cost_matrix(7) == COST.
+    false_alarm: cost of servicing a healthy truck (actual class 0). Row 0 becomes
+        false_alarm, +1, +2, +3 for predicted classes 1-4 (the base matrix is 7, 8, 9, 10).
+    breakdown: cost of missing a truck that fails within 6 steps (base 500). Every "too late"
+        cell (acting less urgently than needed, including leaving it) is scaled by breakdown / 500,
+        so the base 200 / 300 / 400 / 500 keep their proportions.
+    Cells for acting earlier than needed on a failing truck are unchanged.
+    cost_matrix() == COST.
     """
     m = COST.copy()
     m[0, 1:] = false_alarm + np.arange(N_CLASSES - 1)
+    late = np.tril(np.ones_like(m, dtype=bool), k=-1)       # actual class i, acted as j < i
+    m[late] *= breakdown / COST[N_CLASSES - 1, 0]
     return m
+
+
+def break_even_risk(false_alarm: float = 7.0, breakdown: float = 500.0) -> float:
+    """Failure risk above which servicing beats leaving, for a truck that would fail within 6 steps.
+
+    Leave:   p * breakdown          Service as class 4:   (1 - p) * (false_alarm + 3)
+    """
+    fa4 = false_alarm + 3
+    return fa4 / (breakdown + fa4)
 
 
 def expected_cost(proba: np.ndarray) -> np.ndarray:

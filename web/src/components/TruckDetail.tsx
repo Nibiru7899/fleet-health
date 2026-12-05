@@ -2,8 +2,8 @@ import type { Truck } from "../api";
 import { CLASSES, CLASS_KEYS, CLASS_WINDOW, describeFeature, expectedCosts, fmt1, fmtPct, reasons } from "../model";
 
 /** The arithmetic behind one truck's place on the board, opened in place under its row. */
-export function TruckDetail({ truck }: { truck: Truck }) {
-  const costs = expectedCosts(truck);
+export function TruckDetail({ truck, matrix }: { truck: Truck; matrix: number[][] }) {
+  const costs = expectedCosts(truck, matrix);
   const best = truck.service_class;
   const maxP = Math.max(...CLASS_KEYS.map((k) => truck.probabilities[k]));
   return (
@@ -25,7 +25,7 @@ export function TruckDetail({ truck }: { truck: Truck }) {
       </section>
 
       <section className="detail-block">
-        <h4>Expected cost of each decision</h4>
+        <h4>Expected cost of each decision, at your prices</h4>
         <table className="cost-table">
           <thead>
             <tr><th scope="col">Treat as</th>{CLASSES.map((j) => <th key={j} scope="col" className="num">{j === 0 ? "leave" : `class ${j}`}</th>)}</tr>

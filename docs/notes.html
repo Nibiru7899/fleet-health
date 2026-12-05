@@ -732,6 +732,7 @@
         <tr><td><code>GET /health</code></td><td>Status, which model is loaded, its risk factor and the fleet size</td></tr>
         <tr><td><code>POST /predict</code></td><td>Raw readouts + specs in → probabilities, decision, cost avoided, reasons out (features computed from the readouts sent, nothing else)</td></tr>
         <tr><td><code>GET /schedule?k=</code></td><td>The top-K trucks of the fleet snapshot</td></tr>
+        <tr><td><code>GET /plan</code></td><td>A service plan under the planner's prices (visit, breakdown) and capacity (trucks, or hours with a knapsack): matrix, break-even risk, chosen trucks, known outcome on the simulated fleet</td></tr>
         <tr><td><code>GET /summary</code></td><td>Test results and the validation catch curve, for the board's evidence section</td></tr>
         <tr><td><code>/</code></td><td>The React board itself</td></tr>
       </tbody>
@@ -742,6 +743,13 @@
       <li>A capacity control for K; the ranked table is cut by a <strong>capacity line</strong> after row K, and trucks below it are dimmed.</li>
       <li>Each truck shows a strip of its failure risk by time left; click it for its probabilities, the expected cost of every decision and its reasons in plain words.</li>
       <li>An evidence section: the catch curve against random, the one-time test table, fleet cost at each K, and the limits.</li>
+    </ul>
+    <h3>Plan with your own numbers</h3>
+    <p>Section 12 showed the value depends on prices, so the board lets the planner set them. A <em>visit that was not needed</em> sets the false-alarm row (F, F+1, F+2, F+3). A <em>breakdown</em> cost B scales every “too late” cell by B / 500, so 200-500 keep their proportions. Capacity is a number of trucks or workshop hours, with an assumed length for an early-warning check and a near-failure repair; with hours, the CP-SAT knapsack chooses. The board then shows:</p>
+    <ul>
+      <li>the break-even risk, (F + 3) / (B + F + 3): “call a truck in once its risk of failing within 6 steps passes 2.0%”;</li>
+      <li>how many trucks are worth servicing, and a warning when that is fewer than the slots (at F = 100 only 51 of 100 slots are worth filling);</li>
+      <li>every rank, action, expected-cost table and the capacity line recomputed; the settings are kept in the address bar so a plan can be shared.</li>
     </ul>
     <h3>Reasons, done right</h3>
     <p>LightGBM's <code>pred_contrib</code> gives every feature's push on each class's score. With softmax, the odds of class k against class 0 move with (push on k − push on 0). So a reason's strength is that difference, averaged over classes 1-4 and weighted by the truck's own failure-class mix.</p>
@@ -763,11 +771,11 @@
         <tr><td>Models and thresholds chosen on validation</td><td>Risk factor grid searched on validation only; test never loaded during training</td></tr>
         <tr><td>Test scored once</td><td><code>src/final_test.py</code> refuses to run if the result exists</td></tr>
         <tr><td>Never accuracy alone</td><td>Every table: total cost, recall 1-4, false alarms</td></tr>
-        <tr><td>Cost logic</td><td><code>tests/test_evaluate.py</code>: expected cost, cheapest class, scenario matrix, break-even risk</td></tr>
+        <tr><td>Cost logic</td><td><code>tests/test_evaluate.py</code>, <code>test_schedule</code>, <code>test_api</code>: expected cost, cheapest class, planner matrix, break-even risk, plans never pick unprofitable trucks and respect hours</td></tr>
         <tr><td>Scheduler, data checks, registry, API</td><td><code>test_schedule</code>, <code>test_checks</code>, <code>test_registry</code>, <code>test_api</code></td></tr>
       </tbody>
     </table></div>
-    <p><code>pytest -q</code>: 42 passed. Tests that need the real data or a trained model skip themselves in CI.</p>
+    <p><code>pytest -q</code>: 47 passed. Tests that need the real data or a trained model skip themselves in CI.</p>
   </div>
 </section>
 

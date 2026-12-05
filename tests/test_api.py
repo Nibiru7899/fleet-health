@@ -73,3 +73,18 @@ def test_ui_served_when_built(client) -> None:
         pytest.skip("web/dist not built")
     r = client.get("/")
     assert r.status_code == 200 and "<div id=\"root\">" in r.text
+
+
+@pytest.mark.skipif(not FLEET_PATH.exists(), reason="no fleet snapshot")
+def test_plan_default_matches_schedule(client) -> None:
+    plan = client.get("/plan", params={"k": 20}).json()
+    top = client.get("/schedule", params={"k": 20}).json()
+    assert [c["vehicle_id"] for c in plan["chosen"]] == [t["vehicle_id"] for t in top]
+
+
+@pytest.mark.skipif(not FLEET_PATH.exists(), reason="no fleet snapshot")
+def test_plan_hours_capacity(client) -> None:
+    plan = client.get("/plan", params={"hours": 120, "visit_cost": 25, "hours_early": 3, "hours_late": 9}).json()
+    assert plan["totals"]["hours"] <= 120
+    assert all(c["cost_avoided"] > 0 for c in plan["chosen"])
+    assert plan["matrix"][0][1] == 25

@@ -1,7 +1,6 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Truck } from "../api";
 import { CLASS_WINDOW, describeFeature, fmt1, fmtInt, fmtPct, reasons, riskWithin48 } from "../model";
-import { CapacityControl } from "./CapacityControl";
 import { TimeLeftStrip } from "./TimeLeftStrip";
 import { TruckDetail } from "./TruckDetail";
 
@@ -10,12 +9,18 @@ const MORE = 40;
 
 interface Props {
   trucks: Truck[];
+  /** Trucks above the capacity line (the plan's chosen set). */
   k: number;
-  onK: (k: number) => void;
+  matrix: number[][];
+  capacityLabel: string;
+  capacity: ReactNode;
+  capacityName: string;
+  /** Job hours of chosen trucks, when planning by hours. */
+  hoursById: Map<number, number> | null;
 }
 
 /** The ranked dispatch board, cut by the capacity line after row K. */
-export function Board({ trucks, k, onK }: Props) {
+export function Board({ trucks, k, matrix, capacityLabel, capacity, capacityName, hoursById }: Props) {
   const [open, setOpen] = useState<number | null>(null);
   const [extra, setExtra] = useState(0);
   const [query, setQuery] = useState("");
@@ -24,7 +29,7 @@ export function Board({ trucks, k, onK }: Props) {
 
   const shown = Math.min(trucks.length, k + BELOW_LINE + extra);
   const rankOf = useMemo(() => new Map(trucks.map((t, i) => [t.vehicle_id, i])), [trucks]);
-  const maxAvoided = trucks[0]?.cost_avoided ?? 1;
+  const maxAvoided = Math.max(1e-9, ...trucks.slice(0, 50).map((t) => t.cost_avoided));
 
   useEffect(() => setExtra(0), [k]);
 
@@ -56,8 +61,8 @@ export function Board({ trucks, k, onK }: Props) {
 
       <div className="board-tools">
         <div className="tool">
-          <span className="tool-label" id="cap-label">Capacity</span>
-          <CapacityControl k={k} onChange={onK} compact />
+          <span className="tool-label" id="cap-label">{capacityName}</span>
+          {capacity}
         </div>
         <form className="find" onSubmit={find} role="search">
           <label className="tool-label" htmlFor="find-truck">Find a truck</label>
@@ -88,10 +93,10 @@ export function Board({ trucks, k, onK }: Props) {
               return (
                 <Fragment key={t.vehicle_id}>
                   {i === k && (
-                    <tr className="capacity-row" aria-label={`Capacity line: the workshop takes ${k} trucks`}>
+                    <tr className="capacity-row" aria-label={`Capacity line: the plan takes ${k} trucks`}>
                       <td colSpan={7}>
                         <div className="capacity-line">
-                          <span className="capacity-tag">Capacity · {fmtInt(k)} trucks</span>
+                          <span className="capacity-tag">{capacityLabel}</span>
                           <span className="capacity-note">below this line the trucks wait</span>
                         </div>
                       </td>
@@ -112,7 +117,7 @@ export function Board({ trucks, k, onK }: Props) {
                     </th>
                     <td><TimeLeftStrip truck={t} /></td>
                     <td className="num risk">{fmtPct(riskWithin48(t))}</td>
-                    <td className="act"><span className={`act-dot c${t.service_class}`} aria-hidden="true" />{CLASS_WINDOW[t.service_class]} steps</td>
+                    <td className="act"><span className={`act-dot c${t.service_class}`} aria-hidden="true" />{CLASS_WINDOW[t.service_class]} steps{hoursById?.has(t.vehicle_id) && <span className="act-hours num"> · {hoursById.get(t.vehicle_id)} h</span>}</td>
                     <td className="num avoid">
                       <span className="avoid-bar" style={{ width: `${Math.max(0, t.cost_avoided / maxAvoided) * 100}%` }} aria-hidden="true" />
                       <span className="avoid-val">{fmt1(t.cost_avoided)}</span>
@@ -123,7 +128,7 @@ export function Board({ trucks, k, onK }: Props) {
                   </tr>
                   {isOpen && (
                     <tr className="detail-row" id={`detail-${t.vehicle_id}`}>
-                      <td colSpan={7}><TruckDetail truck={t} /></td>
+                      <td colSpan={7}><TruckDetail truck={t} matrix={matrix} /></td>
                     </tr>
                   )}
                 </Fragment>

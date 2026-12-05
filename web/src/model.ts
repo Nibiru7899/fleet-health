@@ -22,9 +22,28 @@ export const COST: number[][] = [
   [500, 400, 300, 200, 0],
 ];
 
-/** Expected cost of each possible decision j: sum over actual k of P(k) * COST[k][j]. */
-export function expectedCosts(t: Truck): number[] {
-  return CLASSES.map((j) => CLASSES.reduce<number>((s, k) => s + t.probabilities[CLASS_KEYS[k]] * COST[k][j], 0));
+/** Expected cost of each possible decision j: sum over actual k of P(k) * matrix[k][j]. */
+export function expectedCosts(t: Truck, matrix: number[][] = COST): number[] {
+  return CLASSES.map((j) => CLASSES.reduce<number>((s, k) => s + t.probabilities[CLASS_KEYS[k]] * matrix[k][j], 0));
+}
+
+/**
+ * The fleet under a planner's cost matrix: every truck's cost avoided and action recomputed,
+ * the trucks the plan chose first (in the plan's order), then the rest by cost avoided.
+ */
+export function rerank(trucks: Truck[], matrix: number[][], chosen: number[]): Truck[] {
+  const scored = trucks.map((t) => {
+    const ec = expectedCosts(t, matrix);
+    let best = 1;
+    for (let j = 2; j < ec.length; j++) if (ec[j] < ec[best]) best = j;
+    const cheapest = ec.indexOf(Math.min(...ec));
+    return { ...t, expected_cost_if_ignored: ec[0], cost_avoided: ec[0] - ec[best], service_class: best, predicted_class: cheapest };
+  });
+  const byId = new Map(scored.map((t) => [t.vehicle_id, t]));
+  const picked = new Set(chosen);
+  const head = chosen.map((id) => byId.get(id)).filter((t): t is Truck => t !== undefined);
+  const rest = scored.filter((t) => !picked.has(t.vehicle_id)).sort((x, y) => y.cost_avoided - x.cost_avoided);
+  return [...head, ...rest];
 }
 
 export const riskWithin48 = (t: Truck) => 1 - t.probabilities.class_0;

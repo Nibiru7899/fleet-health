@@ -62,6 +62,31 @@ def knapsack(value: np.ndarray, hours: np.ndarray, capacity_hours: float, scale:
     return chosen[np.argsort(-value[chosen], kind="stable")]
 
 
+def job_hours(act_class: np.ndarray, early: float, late: float) -> np.ndarray:
+    """Assumed job length: an early-warning check (act as class 1-2) or a near-failure repair (class 3-4)."""
+    return np.where(np.asarray(act_class) >= 3, late, early).astype(float)
+
+
+def plan_fleet(proba: np.ndarray, matrix: np.ndarray, k: int | None = None, capacity_hours: float | None = None,
+               hours_early: float = 4.0, hours_late: float = 8.0) -> dict[str, np.ndarray]:
+    """Choose trucks under a workshop's own cost matrix and capacity (trucks or hours).
+
+    Trucks whose expected cost avoided is not positive are never chosen: servicing them is expected
+    to cost more than it saves. With a truck limit: the k largest. With an hours limit: a 0/1 knapsack.
+    Returns chosen indices (largest value first), and for every truck its cost avoided, action and hours.
+    """
+    ec = np.asarray(proba, float) @ matrix
+    avoided = ec[:, 0] - ec[:, 1:].min(axis=1)
+    act = ec[:, 1:].argmin(axis=1) + 1
+    hours = job_hours(act, hours_early, hours_late)
+    if capacity_hours is not None:
+        chosen = knapsack(avoided, hours, capacity_hours)
+    else:
+        chosen = top_k(avoided, k if k is not None else len(avoided))
+        chosen = chosen[avoided[chosen] > 0]
+    return {"chosen": chosen, "cost_avoided": avoided, "act_class": act, "hours": hours}
+
+
 def plan_outcome(y_true: np.ndarray, chosen: np.ndarray, act_class: np.ndarray | None = None) -> dict[str, float]:
     """What a plan achieves: failures caught and the fleet's total cost.
 

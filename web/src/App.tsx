@@ -1,28 +1,78 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
-import { fetchHealth, fetchRanking, fetchSummary, type Health, type Summary, type Truck } from "./api";
+import { fetchHealth, fetchPlan, fetchRanking, fetchSummary, type Health, type Plan, type PlanSettings, type Summary, type Truck } from "./api";
 import { Board } from "./components/Board";
 import { CapacityControl } from "./components/CapacityControl";
 import { Evidence } from "./components/Evidence";
 import { Method } from "./components/Method";
-import { fmt1, fmtInt } from "./model";
+import { DEFAULT_SETTINGS, WorkshopSettings } from "./components/WorkshopSettings";
+import { fmt1, fmtInt, rerank } from "./model";
 
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; trucks: Truck[]; summary: Summary; health: Health };
 
-/** Move the capacity line with a view transition where the browser supports it. */
-function useCapacity(initial: number): [number, (k: number) => void] {
-  const [k, setK] = useState(initial);
-  const change = (next: number) => {
+const URL_KEYS: Record<keyof PlanSettings, string> = {
+  visitCost: "visit", breakdownCost: "breakdown", mode: "by", k: "k", hours: "hours", hoursEarly: "check", hoursLate: "repair",
+};
+
+/** Settings from the address bar, so a plan can be bookmarked or sent to someone. */
+function settingsFromUrl(): PlanSettings {
+  const q = new URLSearchParams(window.location.search);
+  const s = { ...DEFAULT_SETTINGS };
+  for (const [key, param] of Object.entries(URL_KEYS) as [keyof PlanSettings, string][]) {
+    const raw = q.get(param);
+    if (raw === null) continue;
+    if (key === "mode") { if (raw === "hours" || raw === "trucks") s.mode = raw; continue; }
+    const n = Number(raw);
+    if (Number.isFinite(n) && n >= 0) (s[key] as number) = n;
+  }
+  return s;
+}
+
+function settingsToUrl(s: PlanSettings) {
+  const q = new URLSearchParams();
+  for (const [key, param] of Object.entries(URL_KEYS) as [keyof PlanSettings, string][]) {
+    if (s[key] !== DEFAULT_SETTINGS[key]) q.set(param, String(s[key]));
+  }
+  const search = q.toString();
+  window.history.replaceState(null, "", `${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`);
+}
+
+/** Planner settings; capacity changes move the line with a view transition where supported. */
+function useSettings(): [PlanSettings, (s: PlanSettings) => void] {
+  const [s, setS] = useState<PlanSettings>(settingsFromUrl);
+  const change = (next: PlanSettings) => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!document.startViewTransition || reduce) return setK(next);
-    document.startViewTransition(() => flushSync(() => setK(next)));
+    if (!document.startViewTransition || reduce) return setS(next);
+    document.startViewTransition(() => flushSync(() => setS(next)));
   };
-  return [k, change];
+  useEffect(() => settingsToUrl(s), [s]);
+  return [s, change];
+}
+
+/** The plan for the current settings, refetched (debounced) whenever they change. */
+function usePlan(s: PlanSettings): { plan: Plan | null; error: string | null } {
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetchPlan(s, ctrl.signal)
+        .then((p) => { setPlan(p); setError(null); })
+        .catch((e: Error) => { if (e.name !== "AbortError") setError(e.message); });
+    }, 120);
+    return () => { window.clearTimeout(timer); ctrl.abort(); };
+  }, [s]);
+  return { plan, error };
 }
 
 export default function App() {
   const [load, setLoad] = useState<Load>({ state: "loading" });
-  const [k, setK] = useCapacity(100);
+  const [settings, setSettings] = useSettings();
+  const { plan, error: planError } = usePlan(settings);
+  const hoursMode = settings.mode === "hours";
+  const capValue = hoursMode ? settings.hours : settings.k;
+  const setCap = (v: number) => setSettings(hoursMode ? { ...settings, hours: v } : { ...settings, k: v });
+  const capProps = hoursMode ? { min: 40, max: 4000, step: 40, unit: "hours" } : { unit: "trucks" };
 
   useEffect(() => {
     Promise.all([fetchRanking(10000), fetchSummary(), fetchHealth()])
@@ -31,9 +81,16 @@ export default function App() {
   }, []);
 
   const ready = load.state === "ready" ? load : null;
-  const v = ready?.summary.validation;
-  const caught = v ? v.caught_by_k[Math.min(k, v.caught_by_k.length) - 1] : null;
-  const random = v ? v.random_by_k[Math.min(k, v.random_by_k.length) - 1] : null;
+  const ranked = useMemo(
+    () => (ready && plan ? rerank(ready.trucks, plan.matrix, plan.chosen.map((c) => c.vehicle_id)) : null),
+    [ready, plan],
+  );
+  const hoursById = useMemo(() => new Map(plan?.chosen.map((c) => [c.vehicle_id, c.hours]) ?? []), [plan]);
+  const chosenCount = plan?.totals.trucks ?? 0;
+  const o = plan?.outcome;
+  const capacityLabel = hoursMode
+    ? `Capacity · ${fmtInt(settings.hours)} h · ${fmtInt(chosenCount)} trucks`
+    : chosenCount < settings.k ? `Worth it · ${fmtInt(chosenCount)} of ${fmtInt(settings.k)} slots` : `Capacity · ${fmtInt(chosenCount)} trucks`;
 
   return (
     <>
@@ -52,17 +109,22 @@ export default function App() {
 
           <div className="question">
             <h1>
-              The workshop can take <span className="k-num num">{k}</span> trucks.
+              {hoursMode ? <>The workshop has <span className="k-num num">{fmtInt(settings.hours)}</span> hours.</>
+                : <>The workshop can take <span className="k-num num">{settings.k}</span> trucks.</>}
               <span className="answer"> Which ones, and why?</span>
             </h1>
-            <CapacityControl k={k} onChange={setK} />
+            <CapacityControl k={capValue} onChange={setCap} {...capProps} />
             <p className="outcome" aria-live="polite">
-              {ready && caught !== null && random !== null ? (
+              {ready && plan && o ? (
                 <>
-                  Bring in the top <strong className="num">{fmtInt(k)}</strong> below. On this fleet they include{" "}
-                  <strong className="num">{caught}</strong> of the {v!.failing} trucks that really failed within 48 steps;
-                  a random pick of {fmtInt(k)} would include about <strong className="num">{fmt1(random)}</strong>.
+                  Bring in the <strong className="num">{fmtInt(chosenCount)}</strong> trucks above the line. On this fleet
+                  they include <strong className="num">{o.caught}</strong> of the {o.failing} trucks that really failed
+                  within 48 steps (a random pick: about <strong className="num">{fmt1(o.random_expected)}</strong>) and{" "}
+                  {o.saving_pct >= 0 ? "cut" : "raise"} total cost by{" "}
+                  <strong className="num">{fmt1(Math.abs(o.saving_pct))}%</strong> at your prices.
                 </>
+              ) : planError ? (
+                <span>The plan could not be computed: {planError}</span>
               ) : load.state === "error" ? null : (
                 <span className="loading-line">Ranking {fmtInt(5046)} trucks…</span>
               )}
@@ -86,9 +148,20 @@ export default function App() {
         )}
         {ready && (
           <>
-            <Board trucks={ready.trucks} k={k} onK={setK} />
-            <Evidence summary={ready.summary} k={k} />
-            <Method />
+            <WorkshopSettings settings={settings} plan={plan} onChange={setSettings} />
+            {ranked && plan && (
+              <Board
+                trucks={ranked}
+                k={chosenCount}
+                matrix={plan.matrix}
+                capacityLabel={capacityLabel}
+                hoursById={hoursMode ? hoursById : null}
+                capacity={<CapacityControl k={capValue} onChange={setCap} compact {...capProps} />}
+                capacityName={hoursMode ? "Hours" : "Capacity"}
+              />
+            )}
+            <Evidence summary={ready.summary} k={Math.max(1, chosenCount)} />
+            <Method matrix={plan?.matrix} custom={settings.visitCost !== DEFAULT_SETTINGS.visitCost || settings.breakdownCost !== DEFAULT_SETTINGS.breakdownCost} />
           </>
         )}
       </main>

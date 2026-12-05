@@ -46,3 +46,17 @@ def test_proba_from_survival() -> None:
     # S(6)=0.95, S(12)=0.9, S(24)=0.8, S(48)=0.7
     assert np.allclose(p, [0.7, 0.1, 0.1, 0.05, 0.05])
     assert np.isclose(p.sum(), 1.0)
+
+
+def test_plan_fleet_skips_unprofitable_and_respects_hours() -> None:
+    from src.evaluate import cost_matrix
+    from src.schedule import plan_fleet
+    rng = np.random.default_rng(0)
+    proba = rng.dirichlet([30, 1, 1, 1, 1], size=300)
+    m = cost_matrix(60)
+    by_k = plan_fleet(proba, m, k=250)
+    assert (by_k["cost_avoided"][by_k["chosen"]] > 0).all()
+    assert len(by_k["chosen"]) <= 250
+    by_h = plan_fleet(proba, m, capacity_hours=100, hours_early=4, hours_late=8)
+    assert by_h["hours"][by_h["chosen"]].sum() <= 100
+    assert (by_h["cost_avoided"][by_h["chosen"]] > 0).all()

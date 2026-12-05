@@ -55,6 +55,22 @@ Failures caught among the K trucks chosen (validation):
 | 100 | 2.6 | 1 | 3 | 13 | 15 | 100 |
 | 250 | 6.9 | 2 | 9 | 29 | 30 | 136 |
 
+## Plan with your own numbers
+
+The board at http://localhost:8000 is a planning tool, not only a ranking. A planner enters:
+
+- **what a visit that was not needed costs** and **what a breakdown costs** (the defaults 7 and 500 are this
+  project's assumptions);
+- **capacity** as a number of trucks, or as **workshop hours** with the length of an early-warning check and of a
+  near-failure repair (then a CP-SAT knapsack picks the trucks).
+
+Every rank, recommended action, the capacity line and the totals are recomputed. The board also says the
+**break-even risk** ("call a truck in once its risk of failing within 6 steps passes 2.0%"), how many trucks are
+worth servicing at those prices, and warns when fewer trucks are worth it than there are slots. Settings live in the
+address bar, so a plan can be bookmarked or sent (e.g. `/?visit=25&by=hours&hours=600`). The API behind it is
+`GET /plan?visit_cost=&breakdown_cost=&k=` or `&hours=&hours_early=&hours_late=`; the outcome it reports is on the
+simulated fleet (validation trucks with known outcomes).
+
 ## Cost sensitivity (validation)
 
 All results assume a false alarm costs 7-10. `python -m src.sensitivity` keeps the champion's validation
@@ -112,7 +128,7 @@ Prefect: training pipeline, monitoring flow (Evidently drift)
 | Cost matrix, cost-based prediction, metrics | `src/evaluate.py` |
 | Classifiers, calibration, MLflow logging | `src/train.py` |
 | Random survival forest | `src/survival.py` |
-| Scheduler (ranking, CP-SAT knapsack) | `src/schedule.py` |
+| Scheduler (ranking, CP-SAT knapsack, plan under a planner's prices) | `src/schedule.py` |
 | Registry: champion/challenger, promote, rollback | `src/registry.py` |
 | Scoring shared by API and UI | `src/predict.py` |
 | API | `src/api.py` |

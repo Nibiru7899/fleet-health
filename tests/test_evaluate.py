@@ -55,3 +55,16 @@ def test_break_even_risk() -> None:
     from src.sensitivity import break_even_risk
     p = break_even_risk(7)
     assert abs(p * 500 - (1 - p) * 10) < 1e-9  # leaving and servicing cost the same at break-even
+
+
+def test_cost_matrix_breakdown_scales_only_late_cells() -> None:
+    from src.evaluate import COST, cost_matrix
+    m = cost_matrix(7, 1000)
+    assert m[4, 0] == 1000 and m[1, 0] == 400 and m[3, 1] == 600   # too late: doubled
+    assert m[1, 2] == COST[1, 2] and m[0, 1] == 7                  # early action and false alarm unchanged
+
+
+def test_break_even_risk_general() -> None:
+    from src.evaluate import break_even_risk
+    p = break_even_risk(50, 2000)
+    assert abs(p * 2000 - (1 - p) * 53) < 1e-9

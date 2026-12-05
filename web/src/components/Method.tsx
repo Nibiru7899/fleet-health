@@ -8,7 +8,7 @@ const STEPS = [
   { title: "Ranking", text: "Cost of leaving a truck minus cost of servicing it. The workshop takes the K largest." },
 ];
 
-export function Method() {
+export function Method({ matrix = COST, custom = false }: { matrix?: number[][]; custom?: boolean }) {
   return (
     <section className="method" id="method" aria-labelledby="method-title">
       <h2 id="method-title">How a truck gets its place</h2>
@@ -23,21 +23,25 @@ export function Method() {
       <div className="matrix-wrap">
         <table className="matrix">
           <caption>
-            The cost matrix (assumed). Missing a failure costs 200 to 500; a false alarm costs 7 to 10, so a few percent of
-            risk is already worth acting on.
+            {custom ? (
+              <>The cost matrix at your prices. Rows are what really happens, columns what the workshop acts on.</>
+            ) : (
+              <>The cost matrix (assumed). Missing a failure costs 200 to 500; a false alarm costs 7 to 10, so a few percent
+              of risk is already worth acting on. Change the prices above to see yours.</>
+            )}
           </caption>
           <thead>
             <tr>
               <th scope="col">Actual time left (rows) / treated as (columns)</th>
-              {COST.map((_, j) => <th key={j} scope="col" className="num">{j === 0 ? "leave" : CLASS_WINDOW[j]}</th>)}
+              {matrix.map((_, j) => <th key={j} scope="col" className="num">{j === 0 ? "leave" : CLASS_WINDOW[j]}</th>)}
             </tr>
           </thead>
           <tbody>
-            {COST.map((row, i) => (
+            {matrix.map((row, i) => (
               <tr key={i}>
                 <th scope="row">{CLASS_WINDOW[i]} steps</th>
                 {row.map((c, j) => (
-                  <td key={j} className={`num${c === 0 ? " zero" : c >= 200 ? " miss" : ""}`}>{c}</td>
+                  <td key={j} className={`num${c === 0 ? " zero" : j < i ? " miss" : ""}`}>{Number.isInteger(c) ? c : c.toFixed(1)}</td>
                 ))}
               </tr>
             ))}
