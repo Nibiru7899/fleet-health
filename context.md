@@ -136,7 +136,9 @@ arrival and injected drift.
   Board: "Your workshop's numbers" panel (visit cost, breakdown cost, trucks or hours, job hours), verdict with
   break-even risk, settings in the URL. Defaults reproduce earlier numbers (13 caught at 100, -9.1%); visit 100 ->
   only 51 trucks worth it (matches reports/cost_sensitivity.md). pytest: 47 passed. Checked in the browser (desktop, 375 px).
-- Not done / not verified: CI workflow not run yet; demo video not made.
+- Repo: https://github.com/Nibiru7899/fleet-health (public, branch main). First CI run passed
+  (test, web, docker jobs); only GitHub's Node 20 deprecation notices for the v4/v5 actions.
+- Not done: demo video.
 
 ### Part 5: decisions and results
 - Data checks (`src/checks.py`, Pandera): strict columns, sensors >= 0, unique (vehicle, time_step),
