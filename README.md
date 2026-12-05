@@ -4,7 +4,7 @@
 
 An end-to-end ML system on the SCANIA Component X dataset: data checks, failure-class models
 chosen by cost, a survival model, a scheduler that picks the K trucks with the most expected
-cost avoided, an API, a dashboard, a model registry with rollback, pipelines, and drift monitoring.
+cost avoided, an API, a web board (React), a model registry with rollback, pipelines, and drift monitoring.
 
 ## Results
 
@@ -86,9 +86,11 @@ Prefect: training pipeline, monitoring flow (Evidently drift)
 | Random survival forest | `src/survival.py` |
 | Scheduler (ranking, CP-SAT knapsack) | `src/schedule.py` |
 | Registry: champion/challenger, promote, rollback | `src/registry.py` |
-| Scoring shared by API/dashboard | `src/predict.py` |
+| Scoring shared by API and UI | `src/predict.py` |
 | API | `src/api.py` |
-| Dashboard | `dashboard/app.py` |
+| Evidence numbers for the UI | `src/summary.py` |
+| Workshop board (React + Vite + TypeScript, served by the API) | `web/` |
+| Older Streamlit dashboard (local only) | `dashboard/app.py` |
 | Drift (Evidently) | `src/drift.py` |
 | Pipelines (Prefect) | `flows/pipeline.py` |
 | One-time test score | `src/final_test.py` |
@@ -112,13 +114,17 @@ Build everything (about 5 minutes) with the Prefect pipeline:
 python -m flows.pipeline train
 ```
 or step by step: `python -m src.ingest`, `python -m src.checks`, `python -m src.train`,
-`python -m src.survival`, `python -m src.registry bootstrap`, `python -m src.predict`, `python -m src.schedule`.
+`python -m src.survival`, `python -m src.registry bootstrap`, `python -m src.predict`, `python -m src.schedule`,
+`python -m src.summary`.
 
-Start the API and dashboard with one command (needs Docker):
+Start the API and the workshop board with one command (needs Docker; the image builds the UI itself):
 ```powershell
 docker compose up --build
 ```
-API docs at http://localhost:8000/docs, dashboard at http://localhost:8501.
+Board at http://localhost:8000, API docs at http://localhost:8000/docs.
+
+To work on the UI without Docker: run `uvicorn src.api:app --port 8000`, then in `web/` run
+`npm install` and `npm run dev` (Vite proxies the API). `npm run build` writes `web/dist`, which the API serves.
 
 Other commands:
 ```powershell

@@ -1,7 +1,7 @@
 """Prefect flows: the training pipeline and drift monitoring.
 
 Run from the project root (Prefect starts a temporary local server by itself):
-    python -m flows.pipeline train      # ingest -> checks -> train -> survival -> registry -> fleet snapshot
+    python -m flows.pipeline train      # ingest -> checks -> train -> survival -> registry -> fleet snapshot -> ui summary
     python -m flows.pipeline monitor    # drift checks (simulated arrivals and injected drift)
 """
 import os
@@ -48,6 +48,16 @@ def fleet_snapshot() -> int:
     return len(write_fleet_snapshot())
 
 
+@task
+def ui_summary() -> bool:
+    """Refresh the UI's evidence numbers (needs the one-time test report)."""
+    from src.summary import TEST_REPORT, write_summary
+    if not TEST_REPORT.exists():
+        return False
+    write_summary()
+    return True
+
+
 @flow(name="fleet-health-training")
 def training_pipeline(skip_ingest: bool = False) -> str:
     """Rebuild the data, check it, retrain all models, update the registry and the fleet snapshot."""
@@ -60,6 +70,7 @@ def training_pipeline(skip_ingest: bool = False) -> str:
     decision = update_registry()
     log.info("registry: %s", decision)
     log.info("fleet snapshot: %s vehicles", fleet_snapshot())
+    log.info("ui summary written: %s", ui_summary())
     return decision
 
 

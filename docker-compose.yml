@@ -1,12 +1,12 @@
 # Start everything with:  docker compose up --build
-# Needs (not in git): models/champion.joblib and data/processed/fleet_scores.parquet
+# Open http://localhost:8000 for the workshop board, http://localhost:8000/docs for the API.
+# Needs (not in git): models/champion.joblib, data/processed/fleet_scores.parquet and summary.json
 # Make them with:  python -m src.ingest && python -m src.train && python -m src.survival
-#                  && python -m src.registry bootstrap && python -m src.predict
+#                  && python -m src.registry bootstrap && python -m src.predict && python -m src.summary
 services:
   api:
     build: .
     image: fleet-health:latest
-    command: ["uvicorn", "src.api:app", "--host", "0.0.0.0", "--port", "8000"]
     ports: ["8000:8000"]
     volumes:
       - ./models:/app/models:ro
@@ -17,14 +17,3 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
-
-  dashboard:
-    image: fleet-health:latest
-    command: ["streamlit", "run", "dashboard/app.py", "--server.port", "8501", "--server.address", "0.0.0.0",
-              "--server.headless", "true", "--browser.gatherUsageStats", "false"]
-    ports: ["8501:8501"]
-    environment:
-      API_URL: http://api:8000
-    depends_on:
-      api:
-        condition: service_healthy

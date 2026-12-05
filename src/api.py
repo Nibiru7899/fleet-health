@@ -1,5 +1,6 @@
 """FastAPI service: score vehicles and answer "which K trucks should the workshop take, and why?"
 
+Also serves the React app (web/dist) at / when it has been built.
 Run locally:  uvicorn src.api:app --reload
 Docs:         http://localhost:8000/docs
 """
@@ -7,15 +8,21 @@ import os
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
+import json
 from contextlib import asynccontextmanager
 from typing import Any
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from src.features import SPEC_COLS, sensor_columns
+from src.config import ROOT
 from src.predict import FLEET_PATH, PROBA_COLS, load_model, score
+from src.summary import SUMMARY_PATH
+
+WEB_DIST = ROOT / "web" / "dist"
 
 STATE: dict[str, Any] = {}
 
@@ -25,6 +32,7 @@ async def lifespan(_: FastAPI):
     """Load the model and the fleet snapshot once at start-up."""
     STATE["model"] = load_model()
     STATE["fleet"] = pd.read_parquet(FLEET_PATH) if FLEET_PATH.exists() else None
+    STATE["summary"] = json.loads(SUMMARY_PATH.read_text(encoding="utf-8")) if SUMMARY_PATH.exists() else None
     yield
     STATE.clear()
 
@@ -94,9 +102,22 @@ def predict(req: PredictRequest) -> list[VehicleScore]:
 
 
 @app.get("/schedule", response_model=list[VehicleScore])
-def schedule(k: int = Query(100, ge=1, le=5000, description="Workshop capacity: number of trucks")) -> list[VehicleScore]:
+def schedule(k: int = Query(100, ge=1, le=10000, description="Workshop capacity: number of trucks")) -> list[VehicleScore]:
     """The K trucks with the largest expected cost avoided in the fleet snapshot (simulated fleet)."""
     fleet = STATE.get("fleet")
     if fleet is None:
         raise HTTPException(503, "no fleet snapshot: run `python -m src.predict` first")
     return _to_scores(fleet.head(k))
+
+
+@app.get("/summary")
+def summary() -> dict[str, Any]:
+    """Evidence for the app: test-set results (scored once) and the validation catch curve."""
+    if STATE.get("summary") is None:
+        raise HTTPException(503, "no summary: run `python -m src.summary` first")
+    return STATE["summary"]
+
+
+# The React app, mounted last so the API routes above take precedence.
+if WEB_DIST.exists():
+    app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="web")

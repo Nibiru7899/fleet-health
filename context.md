@@ -110,9 +110,16 @@ arrival and injected drift.
 
 ## Status
 - Current part: all 5 parts built (2026-12-05), awaiting review. Test set scored once.
-- Not done / not verified: `docker compose up --build` not run here (Docker Desktop's engine did
-  not start on this machine; the API and dashboard were checked by running them directly);
-  CI workflow not run (no GitHub remote); demo video not made.
+- `docker compose up --build -d` verified (2026-12-05): image 2.4 GB, api healthy, dashboard
+  reaches the api and shows the ranking (checked in the browser).
+- UI redesigned (2026-12-05): React 19 + Vite + TypeScript app in `web/` ("workshop control board":
+  ranked board cut by a capacity line at K, evidence section, method). The API serves `web/dist` at `/`
+  plus a new `/summary` (from `python -m src.summary`, also run by the Prefect train flow). The Dockerfile
+  builds the UI in a node stage; compose is now one service (board at :8000). Checked in the browser at
+  desktop, 375 px and a narrow pane. The Streamlit `dashboard/app.py` is kept for local use only.
+- `pytest -q`: 40 passed (new: /summary shape, UI served).
+- Not done / not verified: CI workflow not run (no GitHub remote, now also builds the UI); demo video
+  not made; UI and packaging changes not committed.
 
 ### Part 5: decisions and results
 - Data checks (`src/checks.py`, Pandera): strict columns, sensors >= 0, unique (vehicle, time_step),

@@ -55,3 +55,21 @@ def test_schedule_sorted(client) -> None:
     assert len(out) == 20
     avoided = [o["cost_avoided"] for o in out]
     assert avoided == sorted(avoided, reverse=True)
+
+
+@pytest.mark.skipif(not __import__("src.summary", fromlist=["SUMMARY_PATH"]).SUMMARY_PATH.exists(), reason="no summary.json")
+def test_summary_shape(client) -> None:
+    s = client.get("/summary").json()
+    v = s["validation"]
+    assert len(v["caught_by_k"]) == len(v["random_by_k"])
+    assert v["caught_by_k"] == sorted(v["caught_by_k"])      # catches can only grow with K
+    assert v["caught_by_k"][-1] <= v["failing"]
+    assert s["test"]["models"], "test table parsed"
+
+
+def test_ui_served_when_built(client) -> None:
+    from src.api import WEB_DIST
+    if not WEB_DIST.exists():
+        pytest.skip("web/dist not built")
+    r = client.get("/")
+    assert r.status_code == 200 and "<div id=\"root\">" in r.text
